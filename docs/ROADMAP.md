@@ -44,7 +44,9 @@ Foundation first: no user-facing feature is built until security, storage, CI an
 - [ ] Performance pass, once features are done: meet the [scrolling budget](ARCHITECTURE.md#performance-budget) with `ScrollBenchmark` (see [benchmark/README.md](../benchmark/README.md)). On the Google TV Streamer (Oct 2026), P95 frame time was 29 ms for the channel list and 34 ms for the On Demand grid, with the Baseline Profile in. Add the TV guide to `ScrollBenchmark` too. Start from the Perfetto traces; suspects are the poster focus glow and the missing `contentType` in the grid
 - [x] License audit, complete [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)
 - [x] In-app About screen: version, privacy summary, third-party notices
-- [ ] Install guide verified on real TVs; v1.0.0 tag
+- [x] Install guide followed from a clean clone on macOS, installed on a Google TV Streamer
+- [ ] Install guide on an older Android TV box; release build on Linux and Windows
+- [ ] v1.0.0 tag
 
 ## Later (TODO)
 - [ ] **Signed release APKs** on GitHub Releases: per-ABI APKs, SHA-256 checksums, build attestations, published signing-certificate fingerprint, Obtainium support. Requires developer registration where Android developer verification is enforced.
