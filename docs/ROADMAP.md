@@ -52,10 +52,16 @@ Foundation first: no user-facing feature is built until security, storage, CI an
 - [ ] v1.0.0 tag
 
 ## Later (TODO)
+No version assigned yet unless noted.
 - [ ] **Signed release APKs** on GitHub Releases: per-ABI APKs, SHA-256 checksums, build attestations, published signing-certificate fingerprint, Obtainium support. Requires developer registration where Android developer verification is enforced.
-- [ ] Optional, off-by-default "new version available" check
-- [ ] Additional content sources (M3U, Xtream)
-- [x] Channel logos for your own build, matched by name in the iptv-org database at build time (`tools/logo-pack`); never committed, optional per build
+- [ ] Optional, off-by-default "new version available" check that only notifies; comes with release APKs
 - [ ] Android TV home-screen channels
 - [ ] Remote control from a phone (pairing code and TLS)
-- [x] **Tablets and touch** (landscape, regular tablet sizes): tap and long-press on every screen, tap and swipe in the player, hints that say "tap" when used by touch. Portrait and phone-size layouts are not planned
+- [ ] Google Play listing (possible; nothing in the architecture prevents it)
+- [ ] Decide: Media3/ExoPlayer as a second player engine (v1 or later; libVLC and the external-player option cover playback today)
+- [ ] **v2 (or never):** additional content sources (M3U, Xtream), behind the existing `ContentSource` interface
+- [x] Channel logos for your own build, matched by name in the iptv-org database at build time (`tools/logo-pack`); never committed, optional per build
+- [x] **Tablets and touch** (landscape, regular tablet sizes): tap and long-press on every screen, tap and swipe in the player, hints that say "tap" when used by touch
+
+## Not planned
+- Portrait and phone-size layouts: landscape on TVs and regular tablets is enough
