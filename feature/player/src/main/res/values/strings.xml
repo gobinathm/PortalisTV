@@ -20,4 +20,11 @@
     <string name="player_number_not_found">No channel %1$d</string>
     <string name="player_favorite_added">Added to favorites</string>
     <string name="player_favorite_removed">Removed from favorites</string>
+    <string name="player_sleep">Sleep timer</string>
+    <!-- %1$s is how long is left, e.g. "25 min". -->
+    <string name="player_sleep_on">Sleep timer: %1$s</string>
+    <string name="player_sleep_off">Off</string>
+    <string name="player_sleep_minutes">%1$d min</string>
+    <string name="player_sleep_warning">Sleep timer: stopping in 1 minute</string>
+    <string name="player_sleep_stopped">Stopped by the sleep timer. Press any button to keep watching.</string>
 </resources>

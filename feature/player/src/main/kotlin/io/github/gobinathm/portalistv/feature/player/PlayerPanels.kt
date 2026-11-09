@@ -47,7 +47,15 @@ private data class PanelOption(val label: String, val selected: Boolean, val onS
  * choices. The selection applies at once; Back closes it.
  */
 @Composable
-internal fun SidePanel(panel: PlayerPanel, playback: PlaybackState, player: Player, modifier: Modifier = Modifier) {
+@Suppress("LongParameterList") // Each panel's state and what choosing in it does.
+internal fun SidePanel(
+    panel: PlayerPanel,
+    playback: PlaybackState,
+    player: Player,
+    sleep: SleepTimer,
+    onSleep: (Int?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
         Row(
             Modifier
@@ -72,6 +80,11 @@ internal fun SidePanel(panel: PlayerPanel, playback: PlaybackState, player: Play
                     },
                     takeFocus = true,
                 )
+                PlayerPanel.SLEEP -> OptionColumn(
+                    stringResource(R.string.player_sleep),
+                    sleepOptions(sleep, onSleep),
+                    takeFocus = true,
+                )
             }
         }
     }
@@ -85,6 +98,15 @@ private fun audioOptions(playback: PlaybackState, player: Player): List<PanelOpt
         // A single unnamed track: nothing to choose, but say what is playing.
         listOf(PanelOption(stringResource(R.string.player_audio_default), selected = true) {})
     }
+
+@Composable
+private fun sleepOptions(sleep: SleepTimer, onSleep: (Int?) -> Unit): List<PanelOption> =
+    listOf(PanelOption(stringResource(R.string.player_sleep_off), sleep.minutes == null) { onSleep(null) }) +
+        SLEEP_CHOICES.map { minutes ->
+            PanelOption(stringResource(R.string.player_sleep_minutes, minutes), minutes == sleep.minutes) {
+                onSleep(minutes)
+            }
+        }
 
 @Composable
 private fun subtitleOptions(playback: PlaybackState, player: Player): List<PanelOption> =

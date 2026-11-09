@@ -52,6 +52,20 @@ internal fun FavoriteNotice(ui: PlayerUiState, modifier: Modifier = Modifier) {
     )
 }
 
+/** The sleep timer's last minute. */
+@Composable
+internal fun SleepNotice(sleep: SleepTimer, modifier: Modifier = Modifier) {
+    if (!sleep.warning) return
+    Text(
+        stringResource(R.string.player_sleep_warning),
+        style = MaterialTheme.typography.titleLarge,
+        color = Color.White,
+        modifier = modifier
+            .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(Spacing.s))
+            .padding(horizontal = Spacing.l, vertical = Spacing.s),
+    )
+}
+
 /** The channel number being typed, or that the typed one doesn't exist. */
 @Composable
 internal fun NumberEntry(ui: PlayerUiState, modifier: Modifier = Modifier) {

@@ -66,6 +66,22 @@ data class PlayerUiState(
     val favoriteChanged: Boolean? = null,
 )
 
+/**
+ * The sleep timer: [minutes] chosen (null when off), when it ends, whether the last minute has begun,
+ * and whether it has stopped playback. Kept apart from [PlayerUiState], which each channel change resets.
+ */
+data class SleepTimer(
+    val minutes: Int? = null,
+    val endsAtMillis: Long? = null,
+    val warning: Boolean = false,
+    val stopped: Boolean = false,
+)
+
+/** The sleep timer's choices, in minutes. */
+internal val SLEEP_CHOICES = listOf(15, 30, 60, 90, 120)
+private const val SLEEP_WARNING_MS = 60_000L
+private const val MINUTE_MS = 60_000L
+
 data class VodTitle(val title: String, val subtitle: String?)
 
 /**
@@ -106,6 +122,10 @@ class PlayerViewModel @Inject constructor(
     private var scrubJob: Job? = null
     private var noticeJob: Job? = null
     private var previousChannel: LiveChannel? = null
+
+    private val _sleep = MutableStateFlow(SleepTimer())
+    val sleep: StateFlow<SleepTimer> = _sleep.asStateFlow()
+    private var sleepJob: Job? = null
 
     /** What the remote's extra buttons do; read with the settings when the screen opens. */
     var keyBindings: Map<Int, PlayerAction> = emptyMap()
@@ -208,6 +228,31 @@ class PlayerViewModel @Inject constructor(
     fun onBackground() {
         saveProgress()
         _player.value?.stop()
+    }
+
+    /** Starts the sleep timer for [minutes], or turns it off (null). Choosing again starts it over. */
+    fun setSleepTimer(minutes: Int?) {
+        sleepJob?.cancel()
+        if (minutes == null) {
+            _sleep.value = SleepTimer()
+            return
+        }
+        val totalMs = minutes * MINUTE_MS
+        _sleep.value = SleepTimer(minutes, endsAtMillis = System.currentTimeMillis() + totalMs)
+        sleepJob = viewModelScope.launch {
+            delay(totalMs - SLEEP_WARNING_MS)
+            _sleep.update { it.copy(warning = true) }
+            delay(SLEEP_WARNING_MS)
+            onBackground()
+            _sleep.value = SleepTimer(stopped = true)
+        }
+    }
+
+    /** A button pressed after the sleep timer stopped playback: carry on watching. */
+    fun wakeFromSleep() {
+        if (!_sleep.value.stopped) return
+        _sleep.value = SleepTimer()
+        onForeground()
     }
 
     /** Re-tunes on return: links expire, so a fresh one is requested. A movie resumes where it stopped. */

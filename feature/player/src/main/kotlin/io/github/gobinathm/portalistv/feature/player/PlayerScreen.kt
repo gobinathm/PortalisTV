@@ -25,11 +25,14 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
 import io.github.gobinathm.portalistv.core.designsystem.theme.Spacing
 import io.github.gobinathm.portalistv.core.player.PlaybackState
 import io.github.gobinathm.portalistv.core.player.Player
@@ -67,6 +70,7 @@ fun PlayerScreen(onExit: () -> Unit, modifier: Modifier = Modifier, viewModel: P
 @Composable
 private fun InternalPlayback(ui: PlayerUiState, player: Player, viewModel: PlayerViewModel, modifier: Modifier) {
     val playback by player.state.collectAsStateWithLifecycle()
+    val sleep by viewModel.sleep.collectAsStateWithLifecycle()
     val inPip = pictureInPicture(enabled = ui.pictureInPicture)
     var overlayVisible by remember { mutableStateOf(true) }
     var panel by remember { mutableStateOf<PlayerPanel?>(null) }
@@ -76,7 +80,7 @@ private fun InternalPlayback(ui: PlayerUiState, player: Player, viewModel: Playe
     var interaction by remember { mutableIntStateOf(0) }
     val rootFocus = remember { FocusRequester() }
     val screenActions = PlayerUi(showOverlay = { overlayVisible = true }, openPanel = { panel = it })
-    PlaybackLifecycle(viewModel)
+    PlaybackLifecycle(viewModel, keepScreenOn = !sleep.stopped)
     BackHandler(enabled = overlayVisible) { overlayVisible = false }
     // Composed later, so it wins while a panel is open.
     BackHandler(enabled = panel != null) {
@@ -106,6 +110,11 @@ private fun InternalPlayback(ui: PlayerUiState, player: Player, viewModel: Playe
             .background(Color.Black)
             .onPreviewKeyEvent { event ->
                 interaction++
+                // After the sleep timer stopped playback, the first button only resumes it.
+                if (sleep.stopped) {
+                    if (event.type == KeyEventType.KeyDown) viewModel.wakeFromSleep()
+                    return@onPreviewKeyEvent true
+                }
                 event.type == KeyEventType.KeyDown &&
                     viewModel.handleKey(event.nativeKeyEvent, overlayVisible, panel, playback, player, screenActions)
             }
@@ -119,15 +128,16 @@ private fun InternalPlayback(ui: PlayerUiState, player: Player, viewModel: Playe
     ) {
         player.VideoSurface(Modifier.fillMaxSize())
         // The small window shows only the picture.
-        if (!inPip) StatusLayer(ui, playback)
+        if (!inPip) StatusLayer(ui, playback, sleep)
         val openPanel = panel
         when {
             inPip -> Unit
-            openPanel != null -> SidePanel(openPanel, playback, player)
+            openPanel != null -> SidePanel(openPanel, playback, player, sleep, onSleep = viewModel::setSleepTimer)
             overlayVisible -> ControlsOverlay(
                 ui = ui,
                 playback = playback,
                 player = player,
+                sleep = sleep,
                 returnFocusTo = lastPanel,
                 onOpenPanel = { panel = it },
                 modifier = Modifier.align(Alignment.BottomCenter),
@@ -138,14 +148,24 @@ private fun InternalPlayback(ui: PlayerUiState, player: Player, viewModel: Playe
 
 /** Keeps the screen on, and stops and resumes playback as the app leaves and returns. */
 @Composable
-private fun PlaybackLifecycle(viewModel: PlayerViewModel) {
-    KeepScreenOn()
+private fun PlaybackLifecycle(viewModel: PlayerViewModel, keepScreenOn: Boolean) {
+    if (keepScreenOn) KeepScreenOn()
     BackgroundPlayback(onBackground = viewModel::onBackground, onForeground = viewModel::onForeground)
 }
 
 /** Messages over the picture: loading and errors in the middle, a typed channel number at the top. */
 @Composable
-private fun BoxScope.StatusLayer(ui: PlayerUiState, playback: PlaybackState) {
+private fun BoxScope.StatusLayer(ui: PlayerUiState, playback: PlaybackState, sleep: SleepTimer) {
+    if (sleep.stopped) {
+        Text(
+            stringResource(R.string.player_sleep_stopped),
+            style = MaterialTheme.typography.titleLarge,
+            color = Color.White,
+            modifier = Modifier.align(Alignment.Center).padding(Spacing.screenHorizontal),
+        )
+        return
+    }
+    SleepNotice(sleep, Modifier.align(Alignment.TopStart).padding(Spacing.screenHorizontal))
     // While choosing where to seek, the bar says it all; a "buffering" note would only distract.
     if (ui.scrubTargetMs == null) PlaybackStatus(ui, playback, Modifier.align(Alignment.Center))
     ui.scrubTargetMs?.let { ScrubBar(it, playback, Modifier.align(Alignment.BottomCenter)) }

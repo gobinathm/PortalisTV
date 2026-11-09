@@ -54,7 +54,7 @@ private val ControlIconSize = 28.dp
 internal val ScrimColors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f), Color.Black.copy(alpha = 0.95f))
 
 /** The side panels the control bar opens. */
-internal enum class PlayerPanel { TRACKS, PICTURE }
+internal enum class PlayerPanel { TRACKS, PICTURE, SLEEP }
 
 /**
  * The control bar: title, progress for seekable streams, and a row of icon buttons whose name shows
@@ -65,6 +65,7 @@ internal fun ControlsOverlay(
     ui: PlayerUiState,
     playback: PlaybackState,
     player: Player,
+    sleep: SleepTimer,
     returnFocusTo: PlayerPanel?,
     onOpenPanel: (PlayerPanel) -> Unit,
     modifier: Modifier = Modifier,
@@ -72,6 +73,7 @@ internal fun ControlsOverlay(
     val playFocus = remember { FocusRequester() }
     val tracksFocus = remember { FocusRequester() }
     val pictureFocus = remember { FocusRequester() }
+    val sleepFocus = remember { FocusRequester() }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -104,12 +106,19 @@ internal fun ControlsOverlay(
                 onClick = { onOpenPanel(PlayerPanel.PICTURE) },
                 focusRequester = pictureFocus,
             )
+            ControlButton(
+                icon = R.drawable.ic_player_sleep,
+                label = sleepLabel(sleep),
+                onClick = { onOpenPanel(PlayerPanel.SLEEP) },
+                focusRequester = sleepFocus,
+            )
         }
     }
     LaunchedEffect(Unit) {
         val target = when (returnFocusTo) {
             PlayerPanel.TRACKS -> tracksFocus
             PlayerPanel.PICTURE -> pictureFocus
+            PlayerPanel.SLEEP -> sleepFocus
             null -> playFocus
         }
         runCatching { target.requestFocus() }
@@ -264,3 +273,13 @@ internal fun formatTime(ms: Long): String {
     val seconds = totalSeconds % SECONDS_PER_MINUTE
     return if (hours > 0) "%d:%02d:%02d".format(hours, minutes, seconds) else "%d:%02d".format(minutes, seconds)
 }
+
+/** "Sleep timer", or with the minutes left when it's on. */
+@Composable
+private fun sleepLabel(sleep: SleepTimer): String {
+    val endsAt = sleep.endsAtMillis ?: return stringResource(R.string.player_sleep)
+    val minutesLeft = ((endsAt - System.currentTimeMillis() + MINUTE_MS - 1) / MINUTE_MS).coerceAtLeast(1)
+    return stringResource(R.string.player_sleep_on, stringResource(R.string.player_sleep_minutes, minutesLeft.toInt()))
+}
+
+private const val MINUTE_MS = 60_000L
