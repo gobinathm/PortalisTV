@@ -23,8 +23,8 @@ android {
 
     defaultConfig {
         applicationId = "io.github.gobinathm.portalistv"
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 100
+        versionName = "1.0.0"
     }
 
     // TVs are ARM; libVLC also ships x86 libraries that would only bloat the universal APK.
