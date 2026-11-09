@@ -39,6 +39,7 @@ import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import coil3.ImageLoader
 import io.github.gobinathm.portalistv.core.data.PinResult
+import io.github.gobinathm.portalistv.core.designsystem.component.ActionDialog
 import io.github.gobinathm.portalistv.core.designsystem.component.CategoryRail
 import io.github.gobinathm.portalistv.core.designsystem.component.ChoiceDialog
 import io.github.gobinathm.portalistv.core.designsystem.component.ChoiceOption
@@ -55,6 +56,7 @@ import io.github.gobinathm.portalistv.core.designsystem.theme.PortalisTheme
 import io.github.gobinathm.portalistv.core.designsystem.theme.Spacing
 import io.github.gobinathm.portalistv.core.model.ALL_CATEGORIES
 import io.github.gobinathm.portalistv.core.model.CategoryNode
+import io.github.gobinathm.portalistv.core.model.MY_LIST_CATEGORY
 import io.github.gobinathm.portalistv.core.model.VodCategory
 import io.github.gobinathm.portalistv.core.model.VodItem
 import io.github.gobinathm.portalistv.core.model.groupCategories
@@ -81,6 +83,7 @@ fun VodBrowseScreen(
         onRetry = viewModel::retry,
         onOpen = onOpen,
         filterActions = FilterActions(onSearch = viewModel::search, onSelectYear = viewModel::selectYear),
+        onToggleMyList = viewModel::toggleMyList,
         modifier = modifier,
     )
     if (state.pinFor != null) {
@@ -108,22 +111,26 @@ private fun VodBrowseContent(
     onRetry: () -> Unit,
     onOpen: (VodItem) -> Unit,
     filterActions: FilterActions,
+    onToggleMyList: (VodItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Hold OK on a poster offers to add it to My list or take it off.
+    var menuFor by remember { mutableStateOf<VodItem?>(null) }
     Row(
         modifier = modifier
             .fillMaxSize()
             .backdrop(MaterialTheme.colorScheme)
             .padding(vertical = Spacing.screenVertical),
     ) {
-        // Everything stays on top; the portal's categories are grouped by their first word.
+        // My list and Everything stay on top; the portal's categories are grouped by their first word.
         val nodes = remember(state.categories) {
-            val (all, portal) = state.categories.partition { it.id == ALL_CATEGORIES }
+            val (all, portal) = state.categories.partition { it.id == ALL_CATEGORIES || it.id == MY_LIST_CATEGORY }
             all.map { CategoryNode.Single(it) } + groupCategories(portal) { it.title }
         }
         var expanded by remember(nodes) { mutableStateOf(groupOf(nodes, state.selectedCategoryId) { it.id }) }
         val everything = stringResource(R.string.vod_all)
-        val label = remember(everything) { labelsWith(everything) }
+        val myList = stringResource(R.string.vod_my_list)
+        val label = remember(everything, myList) { labelsWith(everything, myList) }
         // Kept across page loads, which update the screen often; a new list would redraw the whole rail.
         val entries = remember(nodes, expanded, label) { railEntries(nodes, expanded, { it.id }, label, { it.mark() }) }
         CategoryRail(
@@ -139,13 +146,7 @@ private fun VodBrowseContent(
             verticalArrangement = Arrangement.spacedBy(Spacing.m),
         ) {
             GridHeader(state, filterActions)
-            val message = when {
-                state.failed -> R.string.vod_failed
-                state.loadingCategories || (state.loadingItems && state.items.isEmpty()) -> R.string.vod_loading
-                state.items.isEmpty() && state.pages.complete ->
-                    if (state.filter.isEmpty) R.string.vod_empty else R.string.vod_no_matches
-                else -> null
-            }
+            val message = state.message()
             if (message != null && state.items.isEmpty()) {
                 Column(
                     Modifier.padding(horizontal = Spacing.m),
@@ -160,10 +161,44 @@ private fun VodBrowseContent(
                     }
                 }
             } else {
-                PosterGrid(state, imageLoader, onScrolledTo, onOpen)
+                PosterGrid(state, imageLoader, onScrolledTo, onOpen) { menuFor = it }
             }
         }
     }
+    menuFor?.let { item ->
+        MyListMenu(item, onList = item.id in state.myListIds, onToggleMyList) { menuFor = null }
+    }
+}
+
+/** What the grid area says instead of posters, if anything. */
+private fun VodBrowseUiState.message(): Int? = when {
+    failed -> R.string.vod_failed
+    loadingCategories || (loadingItems && items.isEmpty()) -> R.string.vod_loading
+    items.isEmpty() && pages.complete -> when {
+        !filter.isEmpty -> R.string.vod_no_matches
+        showingMyList -> R.string.vod_my_list_empty
+        else -> R.string.vod_empty
+    }
+    else -> null
+}
+
+/** The hold-OK menu of a poster: add it to My list, or take it off. */
+@Composable
+private fun MyListMenu(item: VodItem, onList: Boolean, onToggle: (VodItem) -> Unit, onClose: () -> Unit) {
+    ActionDialog(
+        title = item.title,
+        actions = listOf(
+            ChoiceOption(
+                MY_LIST_ACTION,
+                stringResource(if (onList) R.string.vod_my_list_remove else R.string.vod_my_list_add),
+            ),
+        ),
+        onSelect = {
+            onToggle(item)
+            onClose()
+        },
+        onDismiss = onClose,
+    )
 }
 
 /** What the header's search and year buttons do. */
@@ -260,6 +295,7 @@ private fun PosterGrid(
     imageLoader: ImageLoader?,
     onScrolledTo: (Int) -> Unit,
     onOpen: (VodItem) -> Unit,
+    onLongClick: (VodItem) -> Unit,
 ) {
     // A new grid per category, so each starts at the top.
     val gridState = remember(state.selectedCategoryId) { LazyGridState() }
@@ -277,6 +313,7 @@ private fun PosterGrid(
                 imageUrl = item.posterUrl,
                 imageLoader = imageLoader,
                 onClick = { onOpen(item) },
+                onLongClick = { onLongClick(item) },
                 size = GridPoster,
                 subtitle = item.year,
             )
@@ -287,11 +324,22 @@ private fun PosterGrid(
     }
 }
 
-private fun labelsWith(everything: String): (VodCategory) -> String =
-    { category -> if (category.id == ALL_CATEGORIES) everything else category.title }
+private const val MY_LIST_ACTION = "my-list"
+
+private fun labelsWith(everything: String, myList: String): (VodCategory) -> String = { category ->
+    when (category.id) {
+        ALL_CATEGORIES -> everything
+        MY_LIST_CATEGORY -> myList
+        else -> category.title
+    }
+}
 
 @Composable
-private fun VodCategory.label(): String = if (id == ALL_CATEGORIES) stringResource(R.string.vod_all) else title
+private fun VodCategory.label(): String = when (id) {
+    ALL_CATEGORIES -> stringResource(R.string.vod_all)
+    MY_LIST_CATEGORY -> stringResource(R.string.vod_my_list)
+    else -> title
+}
 
 @Preview(device = "id:tv_1080p")
 @Composable
@@ -314,6 +362,7 @@ private fun VodBrowsePreview() {
             onRetry = {},
             onOpen = {},
             filterActions = FilterActions(onSearch = {}, onSelectYear = {}),
+            onToggleMyList = {},
         )
     }
 }

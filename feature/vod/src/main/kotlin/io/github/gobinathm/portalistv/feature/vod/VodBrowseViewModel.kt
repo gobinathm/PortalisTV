@@ -9,11 +9,13 @@ import io.github.gobinathm.portalistv.core.common.log.Log
 import io.github.gobinathm.portalistv.core.data.ParentalLock
 import io.github.gobinathm.portalistv.core.data.PinResult
 import io.github.gobinathm.portalistv.core.data.ProfileRepository
+import io.github.gobinathm.portalistv.core.data.WatchlistRepository
 import io.github.gobinathm.portalistv.core.data.image.PortalImages
 import io.github.gobinathm.portalistv.core.data.source.ContentSources
 import io.github.gobinathm.portalistv.core.datastore.SettingsRepository
 import io.github.gobinathm.portalistv.core.model.ALL_CATEGORIES
 import io.github.gobinathm.portalistv.core.model.ContentSource
+import io.github.gobinathm.portalistv.core.model.MY_LIST_CATEGORY
 import io.github.gobinathm.portalistv.core.model.VodCategory
 import io.github.gobinathm.portalistv.core.model.VodFilter
 import io.github.gobinathm.portalistv.core.model.VodItem
@@ -45,13 +47,18 @@ data class VodBrowseUiState(
     /** An adult category waiting for the parental PIN, with the last PIN's outcome. */
     val pinFor: String? = null,
     val pinResult: PinResult? = null,
+    /** Ids of the titles on My list, for the hold-OK menu. */
+    val myListIds: Set<String> = emptySet(),
 ) {
+    val showingMyList: Boolean get() = selectedCategoryId == MY_LIST_CATEGORY
+
     val items: List<VodItem> get() = pages.items
 }
 
 /**
  * On demand: the portal's movie and series categories and a poster grid of the selected one,
- * loaded page by page as it scrolls. Adult content is left out unless the settings allow it.
+ * loaded page by page as it scrolls. My list comes first, from the device rather than the portal.
+ * Adult content is left out unless the settings allow it.
  */
 @HiltViewModel
 @Suppress("LongParameterList", "TooManyFunctions") // Injected collaborators; one entry point per user action.
@@ -63,6 +70,7 @@ class VodBrowseViewModel @Inject constructor(
     private val images: PortalImages,
     private val seen: VodItems,
     private val parentalLock: ParentalLock,
+    private val watchlist: WatchlistRepository,
 ) : ViewModel() {
     private val profileId: Long = savedStateHandle[ARG_PROFILE_ID] ?: 0L
     private val initialCategoryId: String = savedStateHandle[ARG_CATEGORY_ID] ?: ALL_CATEGORIES
@@ -79,9 +87,28 @@ class VodBrowseViewModel @Inject constructor(
     private var showAdult = false
     private var itemsJob: Job? = null
     private var yearsJob: Job? = null
+    private var myList: List<VodItem> = emptyList()
 
     init {
         loadCategories()
+        viewModelScope.launch {
+            watchlist.items(profileId).collect { items ->
+                myList = items
+                _state.update { it.copy(myListIds = items.mapTo(HashSet()) { item -> item.id }) }
+                if (_state.value.showingMyList) showMyList()
+            }
+        }
+    }
+
+    /** Adds [item] to My list, or takes it off. */
+    fun toggleMyList(item: VodItem) {
+        viewModelScope.launch {
+            if (item.id in _state.value.myListIds) {
+                watchlist.remove(profileId, item.id)
+            } else {
+                watchlist.add(profileId, item)
+            }
+        }
     }
 
     fun retry() {
@@ -139,7 +166,7 @@ class VodBrowseViewModel @Inject constructor(
         _state.update { it.copy(selectedCategoryId = categoryId, years = emptyList()) }
         // Year ids are per category, so a year picked in another one no longer applies.
         reload(_state.value.filter.copy(yearId = null))
-        loadYears(categoryId)
+        if (categoryId != MY_LIST_CATEGORY) loadYears(categoryId)
     }
 
     /** Starts the selected category over with [filter]. */
@@ -147,7 +174,19 @@ class VodBrowseViewModel @Inject constructor(
         itemsJob?.cancel()
         itemsJob = null
         _state.update { it.copy(filter = filter, pages = PagedItems(it.selectedCategoryId), loadingItems = false) }
-        loadMore()
+        if (_state.value.showingMyList) showMyList() else loadMore()
+    }
+
+    /** My list in full, narrowed by the search here rather than by the portal. */
+    private fun showMyList() {
+        val search = _state.value.filter.search
+        val items = myList.filter { item ->
+            (showAdult || !item.adult) && (search.isBlank() || item.title.contains(search, ignoreCase = true))
+        }
+        seen.remember(items)
+        val pages = PagedItems<VodItem>(MY_LIST_CATEGORY)
+            .append(1, items, pageCount = 1, totalItems = items.size) { it.id }
+        _state.update { it.copy(pages = pages, loadingItems = false, failed = false) }
     }
 
     /** The year filter is optional: a portal that lists no years, or fails to, just doesn't offer it. */
@@ -182,7 +221,8 @@ class VodBrowseViewModel @Inject constructor(
                 val contentSource = sources.forProfile(profile).also { source = it }
                 val categories = contentSource.vodCategories().filter { showAdult || !it.adult }
                 val all = categories.firstOrNull { it.id == ALL_CATEGORIES } ?: VodCategory(ALL_CATEGORIES, "", false)
-                val list = listOf(all) + categories.filter { it.id != ALL_CATEGORIES }
+                val myListEntry = VodCategory(MY_LIST_CATEGORY, "", adult = false)
+                val list = listOf(myListEntry, all) + categories.filter { it.id != ALL_CATEGORIES }
                 val selected = initialCategoryId.takeIf { id -> list.any { it.id == id } } ?: ALL_CATEGORIES
                 _state.update { it.copy(categories = list, loadingCategories = false) }
                 selectCategory(selected)
@@ -197,7 +237,7 @@ class VodBrowseViewModel @Inject constructor(
 
     private fun loadMore() {
         val contentSource = source ?: return
-        if (_state.value.loadingItems || _state.value.pages.complete) return
+        if (_state.value.showingMyList || _state.value.loadingItems || _state.value.pages.complete) return
         _state.update { it.copy(loadingItems = true, failed = false) }
         itemsJob = viewModelScope.launch {
             try {

@@ -33,4 +33,10 @@
     <string name="vod_not_found">This title isn\'t available any more. Open it again from the list.</string>
     <!-- %1$d is a season, %2$d an episode number, %3$s the episode title. -->
     <string name="vod_episode_label">S%1$d E%2$d · %3$s</string>
+    <string name="vod_my_list">My list</string>
+    <string name="vod_my_list_empty">Nothing on My list yet. Hold OK on a title, or use + My list on its page, to add it.</string>
+    <string name="vod_my_list_add">Add to My list</string>
+    <string name="vod_my_list_remove">Remove from My list</string>
+    <string name="vod_my_list_button_add">+ My list</string>
+    <string name="vod_my_list_button_remove">✓ On My list</string>
 </resources>

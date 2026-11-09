@@ -8,6 +8,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gobinathm.portalistv.core.common.log.Log
 import io.github.gobinathm.portalistv.core.data.ProfileRepository
 import io.github.gobinathm.portalistv.core.data.WatchProgressRepository
+import io.github.gobinathm.portalistv.core.data.WatchlistRepository
 import io.github.gobinathm.portalistv.core.data.image.PortalImages
 import io.github.gobinathm.portalistv.core.data.source.ContentSources
 import io.github.gobinathm.portalistv.core.model.ContentSource
@@ -36,6 +37,8 @@ data class VodDetailUiState(
     val loadingSeasons: Boolean = false,
     val loadingEpisodes: Boolean = false,
     val failed: Boolean = false,
+    /** The title is on My list. */
+    val onMyList: Boolean = false,
 ) {
     val selectedSeason: Season? get() = seasons.firstOrNull { it.id == selectedSeasonId }
 
@@ -50,6 +53,7 @@ data class VodDetailUiState(
 
 /** A movie's or series' details; for a series also its seasons and the selected season's episodes. */
 @HiltViewModel
+@Suppress("LongParameterList") // Injected collaborators; each is a separate concern.
 class VodDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: ProfileRepository,
@@ -57,6 +61,7 @@ class VodDetailViewModel @Inject constructor(
     private val images: PortalImages,
     seen: VodItems,
     watchProgress: WatchProgressRepository,
+    private val watchlist: WatchlistRepository,
 ) : ViewModel() {
     private val profileId: Long = savedStateHandle[ARG_PROFILE_ID] ?: 0L
     private val itemId: String = savedStateHandle[ARG_ITEM_ID] ?: ""
@@ -79,6 +84,19 @@ class VodDetailViewModel @Inject constructor(
         }
         viewModelScope.launch {
             watchProgress.forItem(profileId, itemId).collect { list -> _state.update { it.copy(progress = list) } }
+        }
+        viewModelScope.launch {
+            watchlist.items(profileId).collect { list ->
+                _state.update { state -> state.copy(onMyList = list.any { it.id == itemId }) }
+            }
+        }
+    }
+
+    /** Adds the title to My list, or takes it off. */
+    fun toggleMyList() {
+        val item = _state.value.item ?: return
+        viewModelScope.launch {
+            if (_state.value.onMyList) watchlist.remove(profileId, item.id) else watchlist.add(profileId, item)
         }
     }
 

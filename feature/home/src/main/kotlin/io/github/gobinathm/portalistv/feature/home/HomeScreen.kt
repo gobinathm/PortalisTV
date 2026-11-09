@@ -180,7 +180,9 @@ private fun LazyListScope.homeRow(
                 item(key = "preview") { PreviewRow(preview, imageLoader, actions) { onChannelMenu(it) } }
             }
         }
-        HomeRow.ON_DEMAND -> item(key = "vod") { VodCategoriesRow(state.vodCategories, actions, focus) }
+        HomeRow.ON_DEMAND -> item(key = "vod") {
+            VodCategoriesRow(state.vodCategories, state.myListCount, actions, focus)
+        }
     }
 }
 

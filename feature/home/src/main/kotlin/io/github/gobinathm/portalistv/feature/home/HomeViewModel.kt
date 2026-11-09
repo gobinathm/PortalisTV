@@ -10,6 +10,7 @@ import io.github.gobinathm.portalistv.core.data.FavoritesRepository
 import io.github.gobinathm.portalistv.core.data.ProfileRepository
 import io.github.gobinathm.portalistv.core.data.RecentChannelsRepository
 import io.github.gobinathm.portalistv.core.data.WatchProgressRepository
+import io.github.gobinathm.portalistv.core.data.WatchlistRepository
 import io.github.gobinathm.portalistv.core.data.image.PortalImages
 import io.github.gobinathm.portalistv.core.data.source.ContentSources
 import io.github.gobinathm.portalistv.core.data.usesPlainHttp
@@ -21,6 +22,7 @@ import io.github.gobinathm.portalistv.core.model.ContentSource
 import io.github.gobinathm.portalistv.core.model.FAVORITES_CATEGORY
 import io.github.gobinathm.portalistv.core.model.LiveCategory
 import io.github.gobinathm.portalistv.core.model.LiveChannel
+import io.github.gobinathm.portalistv.core.model.MY_LIST_CATEGORY
 import io.github.gobinathm.portalistv.core.model.SourceException
 import io.github.gobinathm.portalistv.core.model.VodCategory
 import io.github.gobinathm.portalistv.core.model.WatchProgress
@@ -61,8 +63,13 @@ data class HomeUiState(
     val preview: CategoryPreview? = null,
     /** Movies and episodes started and not finished, most recent first. */
     val continueWatching: List<WatchProgress> = emptyList(),
-    /** On-demand categories, starting with everything (id [ALL_CATEGORIES]); empty without on-demand. */
+    /**
+     * On-demand categories, starting with My list ([MY_LIST_CATEGORY]) and everything (id [ALL_CATEGORIES]);
+     * empty without on-demand.
+     */
     val vodCategories: List<VodCategory> = emptyList(),
+    /** How many titles are on My list. */
+    val myListCount: Int = 0,
     /** The rows to show, in order, as chosen in Settings. */
     val rows: List<HomeRow> = HomeRow.entries,
     val error: ConnectionError? = null,
@@ -83,6 +90,7 @@ class HomeViewModel @Inject constructor(
     private val favorites: FavoritesRepository,
     private val watchProgress: WatchProgressRepository,
     private val recents: RecentChannelsRepository,
+    private val watchlist: WatchlistRepository,
 ) : ViewModel() {
     private val profileId: Long = savedStateHandle[PROFILE_ID_ARG] ?: 0L
 
@@ -120,6 +128,12 @@ class HomeViewModel @Inject constructor(
             val showAdult = settings.settings.first().showAdultContent
             recents.channels(profileId).collect { list ->
                 _state.update { it.copy(recentChannels = list.filter { channel -> showAdult || !channel.adult }) }
+            }
+        }
+        viewModelScope.launch {
+            val showAdult = settings.settings.first().showAdultContent
+            watchlist.items(profileId).collect { list ->
+                _state.update { it.copy(myListCount = list.count { item -> showAdult || !item.adult }) }
             }
         }
         viewModelScope.launch {
@@ -180,7 +194,9 @@ class HomeViewModel @Inject constructor(
         }
         if (categories.isEmpty()) return
         val all = categories.firstOrNull { it.id == ALL_CATEGORIES } ?: VodCategory(ALL_CATEGORIES, "", false)
-        _state.update { it.copy(vodCategories = listOf(all) + categories.filter { c -> c.id != ALL_CATEGORIES }) }
+        val myList = VodCategory(MY_LIST_CATEGORY, "", adult = false)
+        val portal = categories.filter { c -> c.id != ALL_CATEGORIES }
+        _state.update { it.copy(vodCategories = listOf(myList, all) + portal) }
     }
 
     /** Shows the first page of [category]'s channels under the categories. */

@@ -16,6 +16,7 @@ import io.github.gobinathm.portalistv.core.designsystem.R
 import io.github.gobinathm.portalistv.core.model.ALL_CATEGORIES
 import io.github.gobinathm.portalistv.core.model.FAVORITES_CATEGORY
 import io.github.gobinathm.portalistv.core.model.LiveCategory
+import io.github.gobinathm.portalistv.core.model.MY_LIST_CATEGORY
 import io.github.gobinathm.portalistv.core.model.VodCategory
 
 /**
@@ -40,6 +41,7 @@ fun LiveCategory.mark(): CategoryMark {
     val icon = when {
         id == ALL_CATEGORIES -> R.drawable.ic_category_all
         id == FAVORITES_CATEGORY -> R.drawable.ic_favorite
+        id == MY_LIST_CATEGORY -> R.drawable.ic_my_list
         adult -> R.drawable.ic_category_adult
         else -> null
     }

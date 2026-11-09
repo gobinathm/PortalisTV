@@ -68,6 +68,7 @@ No version assigned yet unless noted.
 - [ ] **v2 (or never):** additional content sources (M3U, Xtream), behind the existing `ContentSource` interface
 - [x] Channel logos for your own build, matched by name in the iptv-org database at build time (`tools/logo-pack`); never committed, optional per build
 - [x] Recently watched channels on Home
+- [x] My list for movies and series: a category pinned first in On Demand and on Home's On demand row (no extra Home row); add from the title's page or by holding OK on a poster
 - [x] Sleep timer in the player
 - [x] Light mode on TVs with 2 GB of memory or less: flat backdrop, no focus animations, smaller image cache
 - [x] **Tablets and touch** (landscape, regular tablet sizes): tap and long-press on every screen, tap and swipe in the player, hints that say "tap" when used by touch

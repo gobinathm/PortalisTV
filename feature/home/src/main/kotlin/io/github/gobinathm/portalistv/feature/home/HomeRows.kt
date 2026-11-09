@@ -31,6 +31,7 @@ import io.github.gobinathm.portalistv.core.model.CategoryNode
 import io.github.gobinathm.portalistv.core.model.FAVORITES_CATEGORY
 import io.github.gobinathm.portalistv.core.model.LiveCategory
 import io.github.gobinathm.portalistv.core.model.LiveChannel
+import io.github.gobinathm.portalistv.core.model.MY_LIST_CATEGORY
 import io.github.gobinathm.portalistv.core.model.VodCategory
 import io.github.gobinathm.portalistv.core.model.WatchProgress
 import io.github.gobinathm.portalistv.core.model.groupCategories
@@ -126,14 +127,26 @@ internal fun ContinueWatchingRow(
 }
 
 @Composable
-internal fun VodCategoriesRow(categories: List<VodCategory>, actions: HomeActions, focus: FocusRequester?) {
-    val nodes = remember(categories) { groupedWithAllFirst(categories) { it.title } }
+internal fun VodCategoriesRow(
+    categories: List<VodCategory>,
+    myListCount: Int,
+    actions: HomeActions,
+    focus: FocusRequester?,
+) {
+    // My list and Everything first, then the portal's categories grouped.
+    val nodes = remember(categories) {
+        val (pinned, portal) = categories.partition { it.id == MY_LIST_CATEGORY || it.id == ALL_CATEGORIES }
+        pinned.map { CategoryNode.Single(it) } + groupCategories(portal) { it.title }
+    }
     val title = stringResource(R.string.home_row_vod)
     CardRow(title, nodes, key = { it.key { category -> category.id } }) { index, node ->
         val first = node.first()
         val label = when {
             node is CategoryNode.Group -> node.title
             first.id == ALL_CATEGORIES -> stringResource(R.string.home_vod_all)
+            first.id == MY_LIST_CATEGORY && myListCount > 0 ->
+                stringResource(R.string.home_my_list_count, stringResource(R.string.home_my_list), myListCount)
+            first.id == MY_LIST_CATEGORY -> stringResource(R.string.home_my_list)
             else -> first.title
         }
         IconCard(

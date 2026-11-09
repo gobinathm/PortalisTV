@@ -12,10 +12,12 @@ import io.github.gobinathm.portalistv.core.data.LocalFavoritesRepository
 import io.github.gobinathm.portalistv.core.data.LocalProfileRepository
 import io.github.gobinathm.portalistv.core.data.LocalRecentChannelsRepository
 import io.github.gobinathm.portalistv.core.data.LocalWatchProgressRepository
+import io.github.gobinathm.portalistv.core.data.LocalWatchlistRepository
 import io.github.gobinathm.portalistv.core.data.ProfileDefaults
 import io.github.gobinathm.portalistv.core.data.ProfileRepository
 import io.github.gobinathm.portalistv.core.data.RecentChannelsRepository
 import io.github.gobinathm.portalistv.core.data.WatchProgressRepository
+import io.github.gobinathm.portalistv.core.data.WatchlistRepository
 import io.github.gobinathm.portalistv.core.data.source.PortalConfig
 import io.github.gobinathm.portalistv.core.network.HttpClients
 import io.github.gobinathm.portalistv.core.security.PinHasher
@@ -39,6 +41,9 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindRecentChannelsRepository(repository: LocalRecentChannelsRepository): RecentChannelsRepository
+
+    @Binds
+    abstract fun bindWatchlistRepository(repository: LocalWatchlistRepository): WatchlistRepository
 
     @Binds
     abstract fun bindWatchProgressRepository(repository: LocalWatchProgressRepository): WatchProgressRepository
