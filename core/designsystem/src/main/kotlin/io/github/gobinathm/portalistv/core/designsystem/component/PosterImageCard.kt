@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -42,6 +43,7 @@ import androidx.tv.material3.Text
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import io.github.gobinathm.portalistv.core.designsystem.theme.Focus
+import io.github.gobinathm.portalistv.core.designsystem.theme.LocalLightMode
 import io.github.gobinathm.portalistv.core.designsystem.theme.Radius
 import io.github.gobinathm.portalistv.core.designsystem.theme.Spacing
 
@@ -76,7 +78,13 @@ fun PosterImageCard(
     onLongClick: (() -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) Focus.CARD_SCALE else 1f, label = "posterScale")
+    val targetScale = if (focused) Focus.CARD_SCALE else 1f
+    // Light mode skips the animation: the card grows at once, without drawing the frames between.
+    val scale by if (LocalLightMode.current) {
+        remember(targetScale) { mutableFloatStateOf(targetScale) }
+    } else {
+        animateFloatAsState(targetScale, label = "posterScale")
+    }
     val outline = MaterialTheme.colorScheme.primary
     Box(
         modifier
