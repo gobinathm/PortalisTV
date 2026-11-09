@@ -12,6 +12,7 @@ class HomeRowsTest {
             HomeRow.ON_DEMAND,
             HomeRow.CONTINUE_WATCHING,
             HomeRow.FAVORITES,
+            HomeRow.RECENT_CHANNELS,
             HomeRow.LIVE_TV,
         ).inOrder()
         assertThat(rows.first().visible).isTrue()

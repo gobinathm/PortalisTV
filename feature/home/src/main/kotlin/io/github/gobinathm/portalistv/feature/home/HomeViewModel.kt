@@ -8,6 +8,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gobinathm.portalistv.core.common.log.Log
 import io.github.gobinathm.portalistv.core.data.FavoritesRepository
 import io.github.gobinathm.portalistv.core.data.ProfileRepository
+import io.github.gobinathm.portalistv.core.data.RecentChannelsRepository
 import io.github.gobinathm.portalistv.core.data.WatchProgressRepository
 import io.github.gobinathm.portalistv.core.data.image.PortalImages
 import io.github.gobinathm.portalistv.core.data.source.ContentSources
@@ -54,6 +55,8 @@ data class HomeUiState(
     val favorites: List<LiveChannel> = emptyList(),
     /** The favorites chosen for the Favorites row. */
     val homeFavorites: List<LiveChannel> = emptyList(),
+    /** Live channels watched lately, most recent first. */
+    val recentChannels: List<LiveChannel> = emptyList(),
     /** The first channels of the category last focused, shown under the categories. */
     val preview: CategoryPreview? = null,
     /** Movies and episodes started and not finished, most recent first. */
@@ -79,6 +82,7 @@ class HomeViewModel @Inject constructor(
     private val images: PortalImages,
     private val favorites: FavoritesRepository,
     private val watchProgress: WatchProgressRepository,
+    private val recents: RecentChannelsRepository,
 ) : ViewModel() {
     private val profileId: Long = savedStateHandle[PROFILE_ID_ARG] ?: 0L
 
@@ -110,6 +114,12 @@ class HomeViewModel @Inject constructor(
             val showAdult = settings.settings.first().showAdultContent
             favorites.homeChannels(profileId).collect { list ->
                 _state.update { it.copy(homeFavorites = list.filter { channel -> showAdult || !channel.adult }) }
+            }
+        }
+        viewModelScope.launch {
+            val showAdult = settings.settings.first().showAdultContent
+            recents.channels(profileId).collect { list ->
+                _state.update { it.copy(recentChannels = list.filter { channel -> showAdult || !channel.adult }) }
             }
         }
         viewModelScope.launch {

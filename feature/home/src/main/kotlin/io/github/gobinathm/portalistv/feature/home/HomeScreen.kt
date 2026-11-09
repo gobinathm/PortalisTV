@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -56,6 +57,8 @@ private val StatusDotSize = 10.dp
 class HomeActions(
     val onOpenCategory: (LiveCategory) -> Unit,
     val onPlayFavorite: (LiveChannel) -> Unit,
+    /** A channel from Recently watched: play it, zapping through the recent channels. */
+    val onPlayRecent: (LiveChannel) -> Unit,
     /** A channel from the row under the categories: play it, zapping within [categoryId]. */
     val onPlayChannel: (channel: LiveChannel, categoryId: String) -> Unit,
     /** A movie or episode from Continue Watching: play it from where it stopped. */
@@ -112,24 +115,8 @@ private fun HomeContent(
         }
         state.rows.filter { state.hasContent(it) }.forEach { row ->
             val focus = firstFocus.takeIf { row == firstRow }
-            when (row) {
-                HomeRow.CONTINUE_WATCHING -> item(key = "continue") {
-                    ContinueWatchingRow(state.continueWatching, imageLoader, actions, focus) { progressMenu = it }
-                }
-                HomeRow.FAVORITES -> item(key = "favorites") {
-                    FavoritesRow(state.homeFavorites, imageLoader, actions, focus) { channelMenu = it }
-                }
-                HomeRow.LIVE_TV -> {
-                    item(key = "categories") {
-                        val hasFavorites = state.favorites.isNotEmpty()
-                        CategoriesRow(state.categories, hasFavorites, actions, focus, onCategoryFocused)
-                    }
-                    // The focused category's channels stay right under the categories.
-                    state.preview?.takeIf { it.channels.isNotEmpty() }?.let { preview ->
-                        item(key = "preview") { PreviewRow(preview, imageLoader, actions) { channelMenu = it } }
-                    }
-                }
-                HomeRow.ON_DEMAND -> item(key = "vod") { VodCategoriesRow(state.vodCategories, actions, focus) }
+            homeRow(row, state, imageLoader, actions, focus, onCategoryFocused, { channelMenu = it }) {
+                progressMenu = it
             }
         }
     }
@@ -147,6 +134,54 @@ private fun HomeContent(
             progressMenu = null
         },
     )
+}
+
+/** One of Home's rows, as chosen in Settings. */
+@Suppress("LongParameterList") // The row's content and what its cards can open.
+private fun LazyListScope.homeRow(
+    row: HomeRow,
+    state: HomeUiState,
+    imageLoader: ImageLoader?,
+    actions: HomeActions,
+    focus: FocusRequester?,
+    onCategoryFocused: (LiveCategory) -> Unit,
+    onChannelMenu: (LiveChannel) -> Unit,
+    onProgressMenu: (WatchProgress) -> Unit,
+) {
+    when (row) {
+        HomeRow.CONTINUE_WATCHING -> item(key = "continue") {
+            ContinueWatchingRow(state.continueWatching, imageLoader, actions, focus) { onProgressMenu(it) }
+        }
+        HomeRow.FAVORITES -> item(key = "favorites") {
+            ChannelsRow(
+                stringResource(R.string.home_row_favorites),
+                state.homeFavorites,
+                imageLoader,
+                focus,
+                onPlay = actions.onPlayFavorite,
+            ) { onChannelMenu(it) }
+        }
+        HomeRow.RECENT_CHANNELS -> item(key = "recent") {
+            ChannelsRow(
+                stringResource(R.string.home_row_recent),
+                state.recentChannels,
+                imageLoader,
+                focus,
+                onPlay = actions.onPlayRecent,
+            ) { onChannelMenu(it) }
+        }
+        HomeRow.LIVE_TV -> {
+            item(key = "categories") {
+                val hasFavorites = state.favorites.isNotEmpty()
+                CategoriesRow(state.categories, hasFavorites, actions, focus, onCategoryFocused)
+            }
+            // The focused category's channels stay right under the categories.
+            state.preview?.takeIf { it.channels.isNotEmpty() }?.let { preview ->
+                item(key = "preview") { PreviewRow(preview, imageLoader, actions) { onChannelMenu(it) } }
+            }
+        }
+        HomeRow.ON_DEMAND -> item(key = "vod") { VodCategoriesRow(state.vodCategories, actions, focus) }
+    }
 }
 
 /** The hold-OK menu open, if any: for a channel, or for an entry of Continue Watching. */
@@ -190,6 +225,7 @@ private const val REMOVE = "remove"
 private fun HomeUiState.hasContent(row: HomeRow): Boolean = when (row) {
     HomeRow.CONTINUE_WATCHING -> continueWatching.isNotEmpty()
     HomeRow.FAVORITES -> homeFavorites.isNotEmpty()
+    HomeRow.RECENT_CHANNELS -> recentChannels.isNotEmpty()
     HomeRow.LIVE_TV -> categories.isNotEmpty()
     HomeRow.ON_DEMAND -> vodCategories.isNotEmpty()
 }
@@ -290,7 +326,7 @@ private fun HomePreview() {
                 homeFavorites = listOf(LiveChannel("1", "Test Pattern", 1, null, "1", adult = false, playbackRef = "")),
             ),
             imageLoader = null,
-            actions = HomeActions({}, {}, { _, _ -> }, {}, {}, {}, {}),
+            actions = HomeActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}),
             onRetry = {},
             onCategoryFocused = {},
             onFavoriteAction = { _, _ -> },

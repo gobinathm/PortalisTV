@@ -7,7 +7,7 @@ enum class AppTheme { DARK, OLED_BLACK, DIM }
 enum class AccentColor { AZURE, CORAL, MINT, AMBER, ORCHID }
 
 /** The content rows on Home, which can be reordered and hidden. */
-enum class HomeRow { CONTINUE_WATCHING, FAVORITES, LIVE_TV, ON_DEMAND }
+enum class HomeRow { CONTINUE_WATCHING, FAVORITES, RECENT_CHANNELS, LIVE_TV, ON_DEMAND }
 
 data class HomeRowSetting(val row: HomeRow, val visible: Boolean = true)
 

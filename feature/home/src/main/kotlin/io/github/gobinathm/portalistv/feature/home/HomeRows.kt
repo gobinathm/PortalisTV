@@ -40,19 +40,21 @@ import kotlinx.coroutines.delay
 private const val PREVIEW_DELAY_MS = 300L
 private val ContinuePoster = DpSize(132.dp, 198.dp)
 
+/** A row of live channels, such as the favorites chosen for Home or the recently watched ones. */
 @Composable
-internal fun FavoritesRow(
-    favorites: List<LiveChannel>,
+internal fun ChannelsRow(
+    title: String,
+    channels: List<LiveChannel>,
     imageLoader: ImageLoader?,
-    actions: HomeActions,
     focus: FocusRequester?,
+    onPlay: (LiveChannel) -> Unit,
     onLongClick: (LiveChannel) -> Unit,
 ) {
-    CardRow(stringResource(R.string.home_row_favorites), favorites, key = { it.id }) { index, channel ->
+    CardRow(title, channels, key = { it.id }) { index, channel ->
         ChannelCard(
             channel,
             imageLoader,
-            onClick = { actions.onPlayFavorite(channel) },
+            onClick = { onPlay(channel) },
             onLongClick = { onLongClick(channel) },
             modifier = if (index == 0 && focus != null) Modifier.focusRequester(focus) else Modifier,
         )

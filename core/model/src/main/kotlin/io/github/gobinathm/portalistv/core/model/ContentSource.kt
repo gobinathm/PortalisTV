@@ -174,3 +174,6 @@ const val ALL_CATEGORIES = "*"
 
 /** The category id of the profile's favorite channels, kept on the device rather than the portal. */
 const val FAVORITES_CATEGORY = "portalis:favorites"
+
+/** The category id of the profile's recently watched channels, kept on the device. */
+const val RECENT_CATEGORY = "portalis:recent"

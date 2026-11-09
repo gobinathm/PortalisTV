@@ -7,6 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gobinathm.portalistv.core.common.log.Log
 import io.github.gobinathm.portalistv.core.data.FavoritesRepository
 import io.github.gobinathm.portalistv.core.data.ProfileRepository
+import io.github.gobinathm.portalistv.core.data.RecentChannelsRepository
 import io.github.gobinathm.portalistv.core.data.WatchProgressRepository
 import io.github.gobinathm.portalistv.core.data.source.ContentSources
 import io.github.gobinathm.portalistv.core.datastore.PlayerAction
@@ -18,6 +19,7 @@ import io.github.gobinathm.portalistv.core.model.LiveChannel
 import io.github.gobinathm.portalistv.core.model.PagedResult
 import io.github.gobinathm.portalistv.core.model.PlayerEngine
 import io.github.gobinathm.portalistv.core.model.Programme
+import io.github.gobinathm.portalistv.core.model.RECENT_CATEGORY
 import io.github.gobinathm.portalistv.core.model.WatchProgress
 import io.github.gobinathm.portalistv.core.player.MediaSource
 import io.github.gobinathm.portalistv.core.player.Player
@@ -79,6 +81,7 @@ class PlayerViewModel @Inject constructor(
     private val sources: ContentSources,
     private val settings: SettingsRepository,
     private val favorites: FavoritesRepository,
+    private val recents: RecentChannelsRepository,
     private val watchProgress: WatchProgressRepository,
     private val playerFactory: PlayerFactory,
 ) : ViewModel() {
@@ -271,16 +274,18 @@ class PlayerViewModel @Inject constructor(
         progressScope.launch { watchProgress.save(profileId, progress) }
     }
 
-    /** Favorites come from the device; other categories page through the portal. */
-    private fun lineup(contentSource: ContentSource, showAdult: Boolean): ChannelLineup =
-        if (categoryId == FAVORITES_CATEGORY) {
-            ChannelLineup(
-                fetch = { favorites.getChannels(profileId).let { PagedResult(it, it.size, pageCount = 1) } },
-                showAdult = showAdult,
-            )
-        } else {
-            ChannelLineup(contentSource, categoryId, showAdult)
-        }
+    /** Favorites and recent channels come from the device; other categories page through the portal. */
+    private fun lineup(contentSource: ContentSource, showAdult: Boolean): ChannelLineup = when (categoryId) {
+        FAVORITES_CATEGORY -> ChannelLineup(
+            fetch = { favorites.getChannels(profileId).let { PagedResult(it, it.size, pageCount = 1) } },
+            showAdult = showAdult,
+        )
+        RECENT_CATEGORY -> ChannelLineup(
+            fetch = { recents.getChannels(profileId).let { PagedResult(it, it.size, pageCount = 1) } },
+            showAdult = showAdult,
+        )
+        else -> ChannelLineup(contentSource, categoryId, showAdult)
+    }
 
     private fun tune(channel: LiveChannel) {
         val contentSource = source ?: return
@@ -306,6 +311,8 @@ class PlayerViewModel @Inject constructor(
                 } else {
                     _state.update { it.copy(resolving = false, externalStream = media) }
                 }
+                // Not the tune job: zapping on would cancel it before the channel is remembered.
+                progressScope.launch { recents.record(profileId, channel) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {

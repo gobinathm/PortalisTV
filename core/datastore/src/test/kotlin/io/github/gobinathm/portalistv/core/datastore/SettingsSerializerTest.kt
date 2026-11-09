@@ -46,6 +46,7 @@ class SettingsSerializerTest {
                 HomeRowSetting(HomeRow.FAVORITES, visible = false),
                 HomeRowSetting(HomeRow.CONTINUE_WATCHING),
                 HomeRowSetting(HomeRow.ON_DEMAND),
+                HomeRowSetting(HomeRow.RECENT_CHANNELS, visible = false),
             ),
         )
         assertThat(serializer.readFrom(ByteArrayInputStream(write(settings)))).isEqualTo(settings)
