@@ -2,6 +2,7 @@ package io.github.gobinathm.portalistv.feature.live
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -38,6 +39,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -45,14 +47,11 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil3.ImageLoader
 import io.github.gobinathm.portalistv.core.designsystem.component.ChannelLogo
 import io.github.gobinathm.portalistv.core.designsystem.component.backdrop
-import io.github.gobinathm.portalistv.core.designsystem.component.tapToClick
 import io.github.gobinathm.portalistv.core.designsystem.theme.Spacing
 import io.github.gobinathm.portalistv.core.model.LiveChannel
 import io.github.gobinathm.portalistv.core.model.Programme
@@ -65,6 +64,7 @@ private val RowHeight = 56.dp
 private val LogoSize = DpSize(48.dp, 32.dp)
 private val NowLineWidth = 2.dp
 private val DetailsHeight = 64.dp
+private val BlockShape = RoundedCornerShape(6.dp)
 
 /**
  * Blocks and labels are laid out this far either side of the timeline's position, so the glide to a
@@ -99,32 +99,45 @@ fun GuideScreen(
         GuideHeader(state, glide, timeFormat, focused?.programme)
         val listState = rememberLazyListState()
         val firstFocus = remember { FocusRequester() }
-        LazyColumn(
-            state = listState,
-            contentPadding = PaddingValues(horizontal = Spacing.screenHorizontal, vertical = Spacing.s),
-            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-        ) {
-            itemsIndexed(state.channels, key = { _, channel -> channel.id }) { index, channel ->
-                GuideRow(
-                    channel = channel,
-                    programmes = state.guide[channel.id].orEmpty(),
-                    glide = glide,
-                    nowMillis = state.nowMillis,
-                    imageLoader = imageLoader,
-                    firstFocus = firstFocus.takeIf { index == 0 },
-                    onFocusBlock = { block ->
-                        focused = block
-                        windowStart = windowFor(block, windowStart, earliest)
-                    },
-                    onClick = { onPlay(channel, state.selectedCategoryId, viewModel.pageOf(channel)) },
+        // Every row's timeline has the same width, so it's measured once here: a BoxWithConstraints
+        // in each row would compose every row twice while scrolling.
+        BoxWithConstraints(Modifier.weight(1f)) {
+            val timelineWidth = maxWidth - Spacing.screenHorizontal * 2 - ChannelColumnWidth
+            val density = LocalDensity.current
+            val scale = remember(timelineWidth, density) {
+                TimelineScale(
+                    dpPerMs = timelineWidth / GUIDE_SPAN_MS.toFloat(),
+                    pxPerMs = with(density) { timelineWidth.toPx() } / GUIDE_SPAN_MS,
                 )
             }
-        }
-        LaunchedEffect(listState) {
-            snapshotFlow {
-                val items = listState.layoutInfo.visibleItemsInfo
-                (items.firstOrNull()?.index ?: 0) to (items.lastOrNull()?.index ?: 0)
-            }.collect { (first, last) -> viewModel.onVisible(first, last) }
+            LazyColumn(
+                state = listState,
+                contentPadding = PaddingValues(horizontal = Spacing.screenHorizontal, vertical = Spacing.s),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+            ) {
+                itemsIndexed(state.channels, key = { _, channel -> channel.id }) { index, channel ->
+                    GuideRow(
+                        channel = channel,
+                        programmes = state.guide[channel.id].orEmpty(),
+                        glide = glide,
+                        scale = scale,
+                        nowMillis = state.nowMillis,
+                        imageLoader = imageLoader,
+                        firstFocus = firstFocus.takeIf { index == 0 },
+                        onFocusBlock = { block ->
+                            focused = block
+                            windowStart = windowFor(block, windowStart, earliest)
+                        },
+                        onClick = { onPlay(channel, state.selectedCategoryId, viewModel.pageOf(channel)) },
+                    )
+                }
+            }
+            LaunchedEffect(listState) {
+                snapshotFlow {
+                    val items = listState.layoutInfo.visibleItemsInfo
+                    (items.firstOrNull()?.index ?: 0) to (items.lastOrNull()?.index ?: 0)
+                }.collect { (first, last) -> viewModel.onVisible(first, last) }
+            }
         }
         LaunchedEffect(state.channels.isNotEmpty()) {
             if (state.channels.isNotEmpty()) runCatching { firstFocus.requestFocus() }
@@ -140,6 +153,9 @@ private class Glide(val earliest: Long, val target: Long, private val shownOffse
     /** How far the timeline still has to go to reach [target]. Read it only while drawing. */
     val remainingMs: Float get() = target - earliest - shownOffset.value
 }
+
+/** How wide a millisecond of the timeline is. */
+private class TimelineScale(val dpPerMs: Dp, val pxPerMs: Float)
 
 /** Shifts content laid out relative to [Glide.target] to where the timeline is shown right now. */
 private fun Modifier.glide(glide: Glide, pxPerMs: Float): Modifier = graphicsLayer {
@@ -214,6 +230,7 @@ private fun GuideRow(
     channel: LiveChannel,
     programmes: List<Programme>,
     glide: Glide,
+    scale: TimelineScale,
     nowMillis: Long,
     imageLoader: ImageLoader?,
     firstFocus: FocusRequester?,
@@ -222,9 +239,9 @@ private fun GuideRow(
 ) {
     Row(Modifier.fillMaxWidth().height(RowHeight), verticalAlignment = Alignment.CenterVertically) {
         ChannelCell(channel, imageLoader)
-        BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
-            val dpPerMs = maxWidth / GUIDE_SPAN_MS.toFloat()
-            val pxPerMs = constraints.maxWidth / GUIDE_SPAN_MS.toFloat()
+        Box(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
+            val dpPerMs = scale.dpPerMs
+            val pxPerMs = scale.pxPerMs
             val target = glide.target
             // Off-screen blocks either side too, so focus can move onto them; none before the timeline's
             // earliest point, which it never scrolls back past.
@@ -286,26 +303,25 @@ private fun ChannelCell(channel: LiveChannel, imageLoader: ImageLoader?) {
  */
 @Composable
 private fun BlockCell(block: GuideBlock, x: Dp, width: Dp, modifier: Modifier, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier
+    // Plain modifiers rather than the TV Surface: a guide screen holds over a hundred blocks, and
+    // scrolling down composes a full row of them in one frame.
+    var focused by remember { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    Box(
+        modifier
             .offset(x = x)
             .wrapContentWidth(Alignment.Start, unbounded = true)
             .width(width)
             .fillMaxHeight()
             .padding(end = 2.dp)
-            .tapToClick(onClick),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(6.dp)),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surface,
-            focusedContainerColor = MaterialTheme.colorScheme.primary,
-            focusedContentColor = MaterialTheme.colorScheme.onPrimary,
-        ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(interactionSource = null, indication = null, onClick = onClick)
+            .background(if (focused) colors.primary else colors.surface, BlockShape),
     ) {
         Text(
             block.programme?.title ?: stringResource(R.string.guide_no_info),
             style = MaterialTheme.typography.bodySmall,
+            color = if (focused) colors.onPrimary else colors.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(
