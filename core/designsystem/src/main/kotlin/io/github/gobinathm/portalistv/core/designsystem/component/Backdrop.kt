@@ -38,6 +38,7 @@ private const val DOWNSCALE = 4
  * bitmap is kept until the size or the colours change, not repainted when the screen recomposes.
  *
  * In [LocalLightMode] it is just the background colour: no bitmap and no stretching on every frame.
+ * So it is on a pure black background: OLED screens turn black pixels off, and a glow would light them.
  */
 fun Modifier.backdrop(colors: ColorScheme): Modifier = this then BackdropElement(colors.background, colors.primary)
 
@@ -63,7 +64,7 @@ private class BackdropNode(private var background: Color, private var accent: Co
     }
 
     override fun ContentDrawScope.draw() {
-        if (currentValueOf(LocalLightMode)) {
+        if (background == Color.Black || currentValueOf(LocalLightMode)) {
             drawRect(background)
             drawContent()
             return
