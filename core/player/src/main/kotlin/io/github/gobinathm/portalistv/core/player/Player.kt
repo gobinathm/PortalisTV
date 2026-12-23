@@ -68,8 +68,22 @@ data class PlaybackState(
 
 data class Track(val id: Int, val name: String)
 
-/** How the picture fits the screen. FILL zooms and crops the edges; STRETCH distorts instead. */
-enum class AspectMode { BEST_FIT, FILL, STRETCH, RATIO_16_9, RATIO_4_3, ORIGINAL }
+/**
+ * How the picture fits the screen. FILL zooms and crops the edges; STRETCH distorts instead. Neither
+ * helps with black bars that are part of the video, so the fixed zooms enlarge the picture by [zoom].
+ */
+enum class AspectMode(val zoom: Float = 1f) {
+    BEST_FIT,
+    FILL,
+    ZOOM_115(zoom = 1.15f),
+
+    /** Fills a 16:9 screen with a 2.35:1 film, or with a 4:3 picture that has bars at the sides. */
+    ZOOM_133(zoom = 4f / 3f),
+    STRETCH,
+    RATIO_16_9,
+    RATIO_4_3,
+    ORIGINAL,
+}
 
 enum class PlayerError {
     /** The stream could not be opened or broke off. */

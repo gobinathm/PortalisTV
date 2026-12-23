@@ -12,7 +12,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -72,37 +71,27 @@ private fun InternalPlayback(ui: PlayerUiState, player: Player, viewModel: Playe
     val playback by player.state.collectAsStateWithLifecycle()
     val sleep by viewModel.sleep.collectAsStateWithLifecycle()
     val inPip = pictureInPicture(enabled = ui.pictureInPicture)
-    var overlayVisible by remember { mutableStateOf(true) }
-    var panel by remember { mutableStateOf<PlayerPanel?>(null) }
-    // The last panel closed, so its button gets focus back.
-    var lastPanel by remember { mutableStateOf<PlayerPanel?>(null) }
+    val layers = remember { PlayerLayers() }
     // Bumped on every key press and touch so the overlay's hide timer restarts.
     var interaction by remember { mutableIntStateOf(0) }
     val rootFocus = remember { FocusRequester() }
-    val screenActions = PlayerUi(showOverlay = { overlayVisible = true }, openPanel = { panel = it })
+    val screenActions = PlayerUi(showOverlay = { layers.overlayVisible = true }, openPanel = { layers.panel = it })
     PlaybackLifecycle(viewModel, keepScreenOn = !sleep.stopped)
-    BackHandler(enabled = overlayVisible) { overlayVisible = false }
-    // Composed later, so it wins while a panel is open.
-    BackHandler(enabled = panel != null) {
-        lastPanel = panel
-        panel = null
-    }
-    LaunchedEffect(overlayVisible, interaction, panel) {
+    BackHandler(enabled = layers.anyOpen, onBack = layers::closeTop)
+    LaunchedEffect(layers.overlayVisible, interaction, layers.panel) {
         // Panels stay until closed; the control bar hides after a pause.
-        if (overlayVisible && panel == null) {
+        if (layers.overlayVisible && layers.panel == null) {
             delay(OVERLAY_TIMEOUT_MS)
-            overlayVisible = false
-            lastPanel = null
+            layers.hideControls()
         }
     }
     // A new channel shows its title briefly.
     LaunchedEffect(ui.channel?.id) {
-        if (ui.channel != null) {
-            lastPanel = null
-            overlayVisible = true
-        }
+        if (ui.channel != null) layers.showControls()
     }
-    LaunchedEffect(overlayVisible) { if (!overlayVisible) runCatching { rootFocus.requestFocus() } }
+    LaunchedEffect(layers.overlayVisible) {
+        if (!layers.overlayVisible) runCatching { rootFocus.requestFocus() }
+    }
 
     Box(
         modifier = modifier
@@ -115,12 +104,20 @@ private fun InternalPlayback(ui: PlayerUiState, player: Player, viewModel: Playe
                     if (event.type == KeyEventType.KeyDown) viewModel.wakeFromSleep()
                     return@onPreviewKeyEvent true
                 }
+                if (layers.onBackKey(event)) return@onPreviewKeyEvent true
                 event.type == KeyEventType.KeyDown &&
-                    viewModel.handleKey(event.nativeKeyEvent, overlayVisible, panel, playback, player, screenActions)
+                    viewModel.handleKey(
+                        event.nativeKeyEvent,
+                        layers.overlayVisible,
+                        layers.panel,
+                        playback,
+                        player,
+                        screenActions,
+                    )
             }
             .playerGestures(
                 onTouch = { interaction++ },
-                onTap = { if (panel != null) panel = null else overlayVisible = !overlayVisible },
+                onTap = layers::onTap,
                 onSwipe = { viewModel.handleSwipe(it, playback) },
             )
             .focusRequester(rootFocus)
@@ -129,17 +126,17 @@ private fun InternalPlayback(ui: PlayerUiState, player: Player, viewModel: Playe
         player.VideoSurface(Modifier.fillMaxSize())
         // The small window shows only the picture.
         if (!inPip) StatusLayer(ui, playback, sleep)
-        val openPanel = panel
+        val openPanel = layers.panel
         when {
             inPip -> Unit
             openPanel != null -> SidePanel(openPanel, playback, player, sleep, onSleep = viewModel::setSleepTimer)
-            overlayVisible -> ControlsOverlay(
+            layers.overlayVisible -> ControlsOverlay(
                 ui = ui,
                 playback = playback,
                 player = player,
                 sleep = sleep,
-                returnFocusTo = lastPanel,
-                onOpenPanel = { panel = it },
+                returnFocusTo = layers.lastPanel,
+                onOpenPanel = { layers.panel = it },
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }

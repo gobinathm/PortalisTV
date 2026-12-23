@@ -1,6 +1,7 @@
 package io.github.gobinathm.portalistv.player.vlc
 
 import android.content.Context
+import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
@@ -24,6 +25,7 @@ import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
 import org.videolan.libvlc.util.VLCVideoLayout
 import java.util.concurrent.Executors
+import org.videolan.R as VlcR
 
 /**
  * [Player] on libVLC. Create and use it on the main thread; libVLC delivers events there too.
@@ -42,6 +44,7 @@ internal class VlcPlayer(
         ArrayList(vlcOptions(settings, verboseLogging, textSubtitles = VlcFonts.prepare(context))),
     )
     private val mediaPlayer = MediaPlayer(libVlc)
+    private var videoLayout: VLCVideoLayout? = null
     private val control = Executors.newSingleThreadExecutor { Thread(it, "Portalis-VLC") }
 
     private val _state = MutableStateFlow(PlaybackState(aspect = settings.defaultAspect))
@@ -49,7 +52,6 @@ internal class VlcPlayer(
 
     init {
         mediaPlayer.setEventListener(::onEvent)
-        mediaPlayer.setVideoScale(settings.defaultAspect.toScale())
     }
 
     @Composable
@@ -58,10 +60,15 @@ internal class VlcPlayer(
             factory = { context ->
                 VLCVideoLayout(context).also {
                     mediaPlayer.attachViews(it, null, ENABLE_SUBTITLES, USE_TEXTURE_VIEW)
+                    videoLayout = it
+                    applyAspect()
                 }
             },
             modifier = modifier,
-            onRelease = { mediaPlayer.detachViews() },
+            onRelease = {
+                videoLayout = null
+                mediaPlayer.detachViews()
+            },
         )
     }
 
@@ -107,8 +114,24 @@ internal class VlcPlayer(
     }
 
     override fun setAspect(mode: AspectMode) {
-        mediaPlayer.setVideoScale(mode.toScale())
         _state.update { it.copy(aspect = mode) }
+        applyAspect()
+    }
+
+    /**
+     * libVLC drops the scale unless a view is attached, starts every view at best fit, and can work
+     * out Fill and Stretch only once it knows the picture's size. So this runs again for each new
+     * view and each new picture, not just when the choice changes.
+     *
+     * The fixed zooms enlarge only the video's view, so subtitles stay whole and on screen.
+     */
+    private fun applyAspect() {
+        val mode = _state.value.aspect
+        mediaPlayer.setVideoScale(mode.toScale())
+        videoLayout?.findViewById<View>(VlcR.id.surface_video)?.apply {
+            scaleX = mode.zoom
+            scaleY = mode.zoom
+        }
     }
 
     override fun release() {
@@ -127,26 +150,27 @@ internal class VlcPlayer(
             MediaPlayer.Event.Buffering -> onBuffering(event.buffering)
             MediaPlayer.Event.Playing -> setStatus(Status.PLAYING)
             MediaPlayer.Event.Paused -> setStatus(Status.PAUSED)
-            MediaPlayer.Event.Stopped -> if (_state.value.status != Status.ERROR) setStatus(Status.IDLE)
+            MediaPlayer.Event.Stopped -> onStopped()
             MediaPlayer.Event.EndReached -> setStatus(Status.ENDED)
             MediaPlayer.Event.EncounteredError ->
                 _state.update { it.copy(status = Status.ERROR, error = PlayerError.STREAM_FAILED) }
             MediaPlayer.Event.TimeChanged -> _state.update { it.copy(positionMs = event.timeChanged) }
             MediaPlayer.Event.LengthChanged -> _state.update { it.copy(durationMs = event.lengthChanged) }
             MediaPlayer.Event.SeekableChanged -> _state.update { it.copy(seekable = event.seekable) }
+            MediaPlayer.Event.Vout -> applyAspect()
             MediaPlayer.Event.ESAdded, MediaPlayer.Event.ESDeleted, MediaPlayer.Event.ESSelected -> refreshTracks()
             else -> Unit
         }
     }
 
+    /** A failed stream stops too; its error stays on screen. */
+    private fun onStopped() {
+        if (_state.value.status != Status.ERROR) setStatus(Status.IDLE)
+    }
+
     private fun onBuffering(percent: Float) {
-        val done = percent >= FULL_BUFFER
         _state.update {
-            it.copy(
-                bufferingPercent = percent.toInt(),
-                // libVLC sends no Playing event after a mid-stream rebuffer completes.
-                status = if (done) Status.PLAYING else if (it.status == Status.PAUSED) it.status else Status.BUFFERING,
-            )
+            it.copy(bufferingPercent = percent.toInt(), status = it.status.afterBuffering(percent))
         }
     }
 
@@ -171,7 +195,6 @@ internal class VlcPlayer(
         const val USE_TEXTURE_VIEW = false
         const val FAST_SEEK = true
         const val DISABLED_TRACK = -1
-        const val FULL_BUFFER = 100f
         const val MILLIS_PER_SECOND = 1000L
 
         fun vlcOptions(settings: PlayerSettings, verbose: Boolean, textSubtitles: Boolean): List<String> = buildList {
@@ -194,7 +217,7 @@ internal class VlcPlayer(
         }
 
         fun AspectMode.toScale(): MediaPlayer.ScaleType = when (this) {
-            AspectMode.BEST_FIT -> MediaPlayer.ScaleType.SURFACE_BEST_FIT
+            AspectMode.BEST_FIT, AspectMode.ZOOM_115, AspectMode.ZOOM_133 -> MediaPlayer.ScaleType.SURFACE_BEST_FIT
             AspectMode.FILL -> MediaPlayer.ScaleType.SURFACE_FIT_SCREEN
             AspectMode.STRETCH -> MediaPlayer.ScaleType.SURFACE_FILL
             AspectMode.RATIO_16_9 -> MediaPlayer.ScaleType.SURFACE_16_9

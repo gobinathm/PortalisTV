@@ -22,6 +22,7 @@ import io.github.gobinathm.portalistv.core.model.Programme
 import io.github.gobinathm.portalistv.core.model.RECENT_CATEGORY
 import io.github.gobinathm.portalistv.core.model.WatchProgress
 import io.github.gobinathm.portalistv.core.player.MediaSource
+import io.github.gobinathm.portalistv.core.player.PlaybackState
 import io.github.gobinathm.portalistv.core.player.Player
 import io.github.gobinathm.portalistv.core.player.PlayerFactory
 import kotlinx.coroutines.CancellationException
@@ -201,6 +202,8 @@ class PlayerViewModel @Inject constructor(
         scrubJob = viewModelScope.launch {
             delay(SCRUB_COMMIT_MS)
             player.seekTo(target)
+            // The picture doesn't move while paused, so a skip would look stuck: play from there.
+            if (player.state.value.status == PlaybackState.Status.PAUSED) player.resume()
             _state.update { it.copy(scrubTargetMs = null) }
         }
     }
