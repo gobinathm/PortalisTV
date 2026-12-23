@@ -27,8 +27,15 @@ private val QualityWords = setOf("HD", "FHD", "UHD", "SD", "4K", "8K", "HEVC", "
 /** A diagonal gradient picked from [seed], e.g. a channel or film name. */
 fun artworkBrush(seed: String): Brush {
     val (light, dark) = Palette[Math.floorMod(seed.trim().lowercase().hashCode(), Palette.size)]
-    return Brush.linearGradient(listOf(light, dark), start = Offset.Zero, end = Offset.Infinite)
+    return artworkBrush(light, dark)
 }
+
+private fun artworkBrush(light: Color, dark: Color): Brush =
+    Brush.linearGradient(listOf(light, dark), start = Offset.Zero, end = Offset.Infinite)
+
+/** The gradient behind [language]'s tiles: its picture's colours, or one picked from its name. */
+fun artworkBrush(language: Language): Brush =
+    language.art?.let { artworkBrush(it.light, it.dark) } ?: artworkBrush(language.native)
 
 /** Paints the artwork gradient for [seed] behind the content. */
 fun Modifier.artwork(seed: String): Modifier = background(artworkBrush(seed))

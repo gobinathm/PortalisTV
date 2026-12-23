@@ -95,11 +95,13 @@ internal fun CategoriesRow(
         val modifier = Modifier
             .onFocusChanged { if (it.isFocused) focused = first }
             .then(if (index == 0 && focus != null) Modifier.focusRequester(focus) else Modifier)
-        when (node) {
-            is CategoryNode.Single -> CategoryCard(node.item, onClick = { actions.onOpenCategory(first) }, modifier)
-            is CategoryNode.Group ->
-                IconCard(node.title, markForName(node.title), onClick = { actions.onOpenCategory(first) }, modifier)
-        }
+        CategoryTile(
+            label = if (node is CategoryNode.Group) node.title else categoryLabel(first),
+            mark = if (node is CategoryNode.Group) markForName(node.title) else first.mark(),
+            kind = TileKind.LIVE,
+            onClick = { actions.onOpenCategory(first) },
+            modifier = modifier,
+        )
     }
 }
 
@@ -149,9 +151,10 @@ internal fun VodCategoriesRow(
             first.id == MY_LIST_CATEGORY -> stringResource(R.string.home_my_list)
             else -> first.title
         }
-        IconCard(
+        CategoryTile(
             label = label,
             mark = if (node is CategoryNode.Group) markForName(node.title) else first.mark(),
+            kind = TileKind.ON_DEMAND,
             onClick = { actions.onOpenVodCategory(first) },
             modifier = if (index == 0 && focus != null) Modifier.focusRequester(focus) else Modifier,
         )

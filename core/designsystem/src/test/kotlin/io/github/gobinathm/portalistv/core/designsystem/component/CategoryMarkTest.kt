@@ -10,6 +10,8 @@ import org.junit.Test
 class CategoryMarkTest {
     private fun mark(title: String, adult: Boolean = false, id: String = "1") = LiveCategory(id, title, adult).mark()
 
+    private fun language(title: String) = (mark(title) as? CategoryMark.Script)?.language
+
     @Test
     fun `matches genre words anywhere in the name`() {
         assertThat(mark("KIDS PREMIUM")).isEqualTo(CategoryMark.Icon(R.drawable.ic_category_kids))
@@ -20,11 +22,19 @@ class CategoryMarkTest {
 
     @Test
     fun `languages are written in their own script, ahead of genres`() {
-        assertThat(mark("HINDI")).isEqualTo(CategoryMark.Script(Language("हिन्दी", "हि")))
-        assertThat(mark("|IN| TAMIL MOVIES")).isEqualTo(CategoryMark.Script(Language("தமிழ்", "த")))
-        assertThat(mark("Bangla News")).isEqualTo(CategoryMark.Script(Language("বাংলা", "বা")))
+        assertThat(language("HINDI")?.native).isEqualTo("हिन्दी")
+        assertThat(language("|IN| TAMIL MOVIES")?.native).isEqualTo("தமிழ்")
+        assertThat(language("Bangla News")?.native).isEqualTo("বাংলা")
         // Adult categories keep the lock even when they name a language.
         assertThat(mark("HINDI 18+", adult = true)).isEqualTo(CategoryMark.Icon(R.drawable.ic_category_adult))
+    }
+
+    @Test
+    fun `a language has the same picture whatever the category, or none`() {
+        assertThat(language("HINDI MOVIES")?.art?.picture).isEqualTo(R.drawable.ic_language_hindi)
+        assertThat(language("English")?.art?.picture).isEqualTo(R.drawable.ic_language_english)
+        assertThat(language("Bengali")).isEqualTo(language("BANGLA"))
+        assertThat(language("ARABIC")?.art).isNull()
     }
 
     @Test

@@ -20,8 +20,8 @@ import io.github.gobinathm.portalistv.core.model.MY_LIST_CATEGORY
 import io.github.gobinathm.portalistv.core.model.VodCategory
 
 /**
- * How a category is drawn: a genre icon when its name says what it is, the language's own script
- * when it names a language, else its initials.
+ * How a category is drawn: a genre icon when its name says what it is, the language's picture and
+ * own script when it names a language, else its initials.
  */
 sealed interface CategoryMark {
     data class Icon(@DrawableRes val res: Int) : CategoryMark
@@ -34,7 +34,7 @@ sealed interface CategoryMark {
 /**
  * Portals send only a category's name, so the mark is guessed from words in it. A language wins
  * over a genre: portals group by language, so "HINDI MOVIES" next to "TAMIL MOVIES" is told apart
- * by its language. Languages are written, not flagged; a flag would often be the wrong country.
+ * by its language. Languages are written and pictured, not flagged; a flag would often be the wrong country.
  */
 fun LiveCategory.mark(): CategoryMark {
     val words = title.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
@@ -82,7 +82,7 @@ private fun initials(words: List<String>): String = when {
 
 private val LARGE_MARK = 32.dp
 
-/** A category's icon, its language's initial in that script, or its initials, centered in a [size] square. */
+/** A category's icon, its language's picture (or initial), or its initials, centered in a [size] square. */
 @Composable
 fun CategoryMarkView(mark: CategoryMark, modifier: Modifier = Modifier, size: Dp = 28.dp) {
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
@@ -90,7 +90,10 @@ fun CategoryMarkView(mark: CategoryMark, modifier: Modifier = Modifier, size: Dp
         when (mark) {
             is CategoryMark.Icon -> Icon(painterResource(mark.res), contentDescription = null, Modifier.size(size))
             is CategoryMark.Initials -> Text(mark.text, style = textStyle)
-            is CategoryMark.Script -> Text(mark.language.short, style = textStyle, maxLines = 1, softWrap = false)
+            is CategoryMark.Script -> when (val art = mark.language.art) {
+                null -> Text(mark.language.short, style = textStyle, maxLines = 1, softWrap = false)
+                else -> Icon(painterResource(art.picture), contentDescription = null, Modifier.size(size))
+            }
         }
     }
 }

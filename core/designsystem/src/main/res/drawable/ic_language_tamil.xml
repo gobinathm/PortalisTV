@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A temple tower (gopuram), drawn for this project. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="106"
+    android:viewportHeight="106">
+    <group
+        android:translateX="3"
+        android:translateY="4">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M17,78 h66 v22 h-66 Z M43.5,100 V89.55 Q43.5,84.8 50,81 Q56.5,84.8 56.5,89.55 V100 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M21.0,69.0 h58 v9.0 h-58 Z M48.5,71.0 h3 v6.0 h-3 Z M25,72.0 h2 v4.0 h-2 Z M31,72.0 h2 v4.0 h-2 Z M37,72.0 h2 v4.0 h-2 Z M43,72.0 h2 v4.0 h-2 Z M55,72.0 h2 v4.0 h-2 Z M61,72.0 h2 v4.0 h-2 Z M67,72.0 h2 v4.0 h-2 Z M73,72.0 h2 v4.0 h-2 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M19.5,76.8 h61 v1.6 h-61 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M24.5,60.0 h51 v8.5 h-51 Z M48.5,62.0 h3 v5.5 h-3 Z M29,63.0 h2 v3.5 h-2 Z M35,63.0 h2 v3.5 h-2 Z M41,63.0 h2 v3.5 h-2 Z M59,63.0 h2 v3.5 h-2 Z M65,63.0 h2 v3.5 h-2 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M23,67.3 h54 v1.6 h-54 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M28.0,51.5 h44 v8.0 h-44 Z M48.5,53.5 h3 v5.0 h-3 Z M32,54.5 h2 v3.0 h-2 Z M38,54.5 h2 v3.0 h-2 Z M44,54.5 h2 v3.0 h-2 Z M56,54.5 h2 v3.0 h-2 Z M62,54.5 h2 v3.0 h-2 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M26.5,58.3 h47 v1.6 h-47 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M31.5,43.5 h37 v7.5 h-37 Z M48.5,45.5 h3 v4.5 h-3 Z M36,46.5 h2 v2.5 h-2 Z M42,46.5 h2 v2.5 h-2 Z M54,46.5 h2 v2.5 h-2 Z M60,46.5 h2 v2.5 h-2 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M30,49.8 h40 v1.6 h-40 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M35.0,36.0 h30 v7.0 h-30 Z M48.5,38.0 h3 v4.0 h-3 Z M39,39.0 h2 v2.0 h-2 Z M57,39.0 h2 v2.0 h-2 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M33.5,41.8 h33 v1.6 h-33 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M38.5,29.0 h23 v6.5 h-23 Z M48.5,31.0 h3 v3.5 h-3 Z M43,32.0 h2 v1.5 h-2 Z M55,32.0 h2 v1.5 h-2 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M37,34.3 h26 v1.6 h-26 Z M36,28.5 Q36,19.5 50,19.5 Q64,19.5 64,28.5 Z M40.2,15.5 h1.6 v6 h-1.6 Z M39.5,15.5 a1.5,1.5 0 1 0 3,0 a1.5,1.5 0 1 0 -3,0 Z M46.2,15.5 h1.6 v6 h-1.6 Z M45.5,15.5 a1.5,1.5 0 1 0 3,0 a1.5,1.5 0 1 0 -3,0 Z M52.2,15.5 h1.6 v6 h-1.6 Z M51.5,15.5 a1.5,1.5 0 1 0 3,0 a1.5,1.5 0 1 0 -3,0 Z M58.2,15.5 h1.6 v6 h-1.6 Z M57.5,15.5 a1.5,1.5 0 1 0 3,0 a1.5,1.5 0 1 0 -3,0 Z" />
+    </group>
+</vector>

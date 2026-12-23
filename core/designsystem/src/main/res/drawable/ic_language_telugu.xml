@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Charminar, drawn for this project. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="106"
+    android:viewportHeight="106">
+    <group
+        android:translateX="3"
+        android:translateY="4">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M24,52 h52 v48 h-52 Z M37.0,100 V80.2 Q37.0,71.2 50,64 Q63.0,71.2 63.0,80.2 V100 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M20,48 h60 v4 h-60 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M26,38 h48 v10 h-48 Z M30.0,48 V44.15 Q30.0,42.4 32,41 Q34.0,42.4 34.0,44.15 V48 Z M37.0,48 V44.15 Q37.0,42.4 39,41 Q41.0,42.4 41.0,44.15 V48 Z M44.0,48 V44.15 Q44.0,42.4 46,41 Q48.0,42.4 48.0,44.15 V48 Z M51.0,48 V44.15 Q51.0,42.4 53,41 Q55.0,42.4 55.0,44.15 V48 Z M58.0,48 V44.15 Q58.0,42.4 60,41 Q62.0,42.4 62.0,44.15 V48 Z M65.0,48 V44.15 Q65.0,42.4 67,41 Q69.0,42.4 69.0,44.15 V48 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M24,35 h52 v3 h-52 Z M16,20 h8 v80 h-8 Z M14.5,34 h11 v2.5 h-11 Z M14.5,50 h11 v2.5 h-11 Z M14.5,26 h11 v2 h-11 Z M16.18,20 C13.93,15.5 17.52,12.5 20,10 C22.48,12.5 26.07,15.5 23.82,20 Z M19.3,4 h1.4 v8 h-1.4 Z M76,20 h8 v80 h-8 Z M74.5,34 h11 v2.5 h-11 Z M74.5,50 h11 v2.5 h-11 Z M74.5,26 h11 v2 h-11 Z M76.17,20 C73.92,15.5 77.53,12.5 80,10 C82.47,12.5 86.08,15.5 83.83,20 Z M79.3,4 h1.4 v8 h-1.4 Z" />
+    </group>
+</vector>
