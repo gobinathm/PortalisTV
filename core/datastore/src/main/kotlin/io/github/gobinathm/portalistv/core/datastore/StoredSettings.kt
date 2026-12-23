@@ -28,6 +28,8 @@ internal data class StoredSettings(
     /** Row names in order; unknown names are dropped and missing rows added on reading. */
     val homeRowOrder: List<String> = emptyList(),
     val hiddenHomeRows: Set<String> = emptySet(),
+    /** Which default order [homeRowOrder] was saved under; see [HOME_ROWS_VERSION]. */
+    val homeRowsVersion: Int = 0,
     /** Key code to action name; null until the user changes them, meaning the defaults. */
     val keyBindings: Map<String, String>? = null,
     val pinSalt: String? = null,
@@ -35,6 +37,9 @@ internal data class StoredSettings(
     val pinIterations: Int = 0,
     val lockSettings: Boolean = false,
 )
+
+/** Version 1 moved On demand above the channels. An order saved after that is left alone. */
+private const val HOME_ROWS_VERSION = 1
 
 internal fun StoredSettings.toAppSettings() = AppSettings(
     player = PlayerSettings(
@@ -54,7 +59,7 @@ internal fun StoredSettings.toAppSettings() = AppSettings(
     homeRows = normalizedHomeRows(
         homeRowOrder.mapNotNull { name -> HomeRow.entries.firstOrNull { it.name == name } }
             .map { HomeRowSetting(it, visible = it.name !in hiddenHomeRows) },
-    ),
+    ).let { if (homeRowsVersion < HOME_ROWS_VERSION) it.withOnDemandAboveChannels() else it },
     keyBindings = keyBindings?.let(::readKeyBindings) ?: RemoteKeys.DEFAULT,
     parental = ParentalSettings(
         pin = storedPin(),
@@ -77,6 +82,7 @@ internal fun AppSettings.toStored() = StoredSettings(
     accent = accent.name,
     homeRowOrder = homeRows.map { it.row.name },
     hiddenHomeRows = homeRows.filterNot { it.visible }.mapTo(HashSet()) { it.row.name },
+    homeRowsVersion = HOME_ROWS_VERSION,
     keyBindings = keyBindings.takeIf { it != RemoteKeys.DEFAULT }
         ?.map { (code, action) -> code.toString() to action.name }
         ?.toMap(),
