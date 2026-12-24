@@ -5,13 +5,13 @@ import android.view.KeyEvent.KEYCODE_0
 import android.view.KeyEvent.KEYCODE_9
 import android.view.KeyEvent.KEYCODE_CHANNEL_DOWN
 import android.view.KeyEvent.KEYCODE_CHANNEL_UP
-import android.view.KeyEvent.KEYCODE_DPAD_CENTER
 import android.view.KeyEvent.KEYCODE_DPAD_DOWN
 import android.view.KeyEvent.KEYCODE_DPAD_LEFT
 import android.view.KeyEvent.KEYCODE_DPAD_RIGHT
 import android.view.KeyEvent.KEYCODE_DPAD_UP
-import android.view.KeyEvent.KEYCODE_ENTER
+import android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
 import android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+import android.view.KeyEvent.KEYCODE_MEDIA_REWIND
 import android.view.KeyEvent.KEYCODE_NUMPAD_0
 import android.view.KeyEvent.KEYCODE_NUMPAD_9
 import io.github.gobinathm.portalistv.core.datastore.PlayerAction
@@ -67,12 +67,19 @@ internal fun PlayerViewModel.handleKey(
             zap(zapStep)
             true
         }
+        handleMediaKey(event, playback, player, ui.showOverlay) -> true
         overlayVisible -> false
         seek && playback.seekable -> {
             scrub(forward = event.keyCode == KEYCODE_DPAD_RIGHT, repeatCount = event.repeatCount)
             true
         }
-        else -> handleControlKey(event.keyCode, playback, player, ui.showOverlay)
+        // Seekable streams scrub instead; live ones show the controls. On a movie Up/Down show them
+        // too, as in other TV apps.
+        seek || zapStep != null -> {
+            ui.showOverlay()
+            true
+        }
+        else -> false
     }
 }
 
@@ -95,19 +102,20 @@ private fun PlayerViewModel.perform(action: PlayerAction, playback: PlaybackStat
     }
 }
 
-/** Keys while the controls are hidden. Returns true when the key was used. */
-private fun handleControlKey(
-    code: Int,
+/** The remote's own playback buttons, which work whatever is on the screen. Returns true when used. */
+private fun PlayerViewModel.handleMediaKey(
+    event: KeyEvent,
     playback: PlaybackState,
     player: Player,
     showOverlay: () -> Unit,
 ): Boolean {
-    when (code) {
-        KEYCODE_DPAD_CENTER, KEYCODE_ENTER -> showOverlay()
-        // Seekable streams scrub instead (see handleKey); live ones show the controls.
-        KEYCODE_DPAD_LEFT, KEYCODE_DPAD_RIGHT -> showOverlay()
-        KEYCODE_MEDIA_PLAY_PAUSE ->
+    when (event.keyCode) {
+        KEYCODE_MEDIA_PLAY_PAUSE -> {
             if (playback.status == PlaybackState.Status.PAUSED) player.resume() else player.pause()
+            showOverlay()
+        }
+        KEYCODE_MEDIA_FAST_FORWARD -> scrub(forward = true, repeatCount = event.repeatCount)
+        KEYCODE_MEDIA_REWIND -> scrub(forward = false, repeatCount = event.repeatCount)
         else -> return false
     }
     return true

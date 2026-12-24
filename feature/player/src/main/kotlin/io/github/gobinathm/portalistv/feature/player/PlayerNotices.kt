@@ -20,7 +20,6 @@ import kotlin.math.abs
 /** The seek bar while left/right choose a position: where playback is, and where it will go. */
 @Composable
 internal fun ScrubBar(targetMs: Long, playback: PlaybackState, modifier: Modifier = Modifier) {
-    val delta = targetMs - playback.positionMs
     Column(
         modifier
             .fillMaxWidth()
@@ -29,13 +28,20 @@ internal fun ScrubBar(targetMs: Long, playback: PlaybackState, modifier: Modifie
             .padding(top = Spacing.xl * 2, bottom = Spacing.screenVertical),
         verticalArrangement = Arrangement.spacedBy(Spacing.s),
     ) {
-        Text(
-            formatTime(targetMs) + "   (" + (if (delta >= 0) "+" else "-") + formatTime(abs(delta)) + ")",
-            style = MaterialTheme.typography.headlineMedium,
-            color = Color.White,
-        )
+        ScrubTarget(targetMs, playback)
         Progress(playback.copy(positionMs = targetMs))
     }
+}
+
+/** The position chosen, and how far it is from where playback is. */
+@Composable
+internal fun ScrubTarget(targetMs: Long, playback: PlaybackState) {
+    val delta = targetMs - playback.positionMs
+    Text(
+        formatTime(targetMs) + "   (" + (if (delta >= 0) "+" else "-") + formatTime(abs(delta)) + ")",
+        style = MaterialTheme.typography.titleLarge,
+        color = Color.White,
+    )
 }
 
 /** Confirms a remote button changed the channel's favorite status. */

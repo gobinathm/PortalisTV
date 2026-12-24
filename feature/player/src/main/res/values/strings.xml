@@ -2,6 +2,7 @@
 <resources>
     <string name="player_play">Play</string>
     <string name="player_pause">Pause</string>
+    <string name="player_seek_bar">Seek bar</string>
     <string name="player_audio">Audio</string>
     <string name="player_subtitles">Subtitles</string>
     <string name="player_subtitles_off">Off</string>

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -19,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +53,9 @@ import io.github.gobinathm.portalistv.core.model.VodCategory
 import io.github.gobinathm.portalistv.core.model.WatchProgress
 
 private val StatusDotSize = 10.dp
+
+/** The row of the focused category's channels, which has no [HomeRow] of its own. */
+private const val PREVIEW_ROW = "preview"
 
 /** What the home screen can ask the app to do. */
 @Suppress("LongParameterList") // One callback per destination.
@@ -98,13 +103,17 @@ private fun HomeContent(
     onRemoveProgress: (WatchProgress) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val firstFocus = remember { FocusRequester() }
+    // The card focused last, kept while another screen is open so Back returns to it.
+    var lastCard by rememberSaveable { mutableStateOf<String?>(null) }
+    val focus = remember { HomeFocus(lastCard) { lastCard = it } }
     // Hold OK on a channel or on Continue Watching opens a small menu for it.
     var channelMenu by remember { mutableStateOf<LiveChannel?>(null) }
     var progressMenu by remember { mutableStateOf<WatchProgress?>(null) }
     // The first focus goes to the first row that is shown and has something in it.
     val firstRow = state.rows.firstOrNull { row -> state.hasContent(row) }.takeIf { state.error == null }
+    val listState = rememberLazyListState()
     LazyColumn(
+        state = listState,
         modifier = modifier
             .fillMaxSize()
             .backdrop(MaterialTheme.colorScheme),
@@ -113,17 +122,17 @@ private fun HomeContent(
     ) {
         item(key = "header") { Header(state, actions) }
         if (state.error != null) {
-            item(key = "error") { ErrorPanel(state, onRetry, firstFocus) }
+            item(key = "error") { ErrorPanel(state, onRetry, focus.first) }
         }
         state.rows.filter { state.hasContent(it) }.forEach { row ->
-            val focus = firstFocus.takeIf { row == firstRow }
-            homeRow(row, state, imageLoader, actions, focus, onCategoryFocused, { channelMenu = it }) {
+            val place = RowPlace(row.name, focus, isFirst = row == firstRow)
+            homeRow(row, state, imageLoader, actions, place, onCategoryFocused, { channelMenu = it }) {
                 progressMenu = it
             }
         }
     }
     LaunchedEffect(state.error != null, firstRow) {
-        runCatching { firstFocus.requestFocus() }
+        focus.request(scrollToTop = { listState.scrollToItem(0) })
     }
     HomeMenus(
         state,
@@ -145,21 +154,21 @@ private fun LazyListScope.homeRow(
     state: HomeUiState,
     imageLoader: ImageLoader?,
     actions: HomeActions,
-    focus: FocusRequester?,
+    place: RowPlace,
     onCategoryFocused: (LiveCategory) -> Unit,
     onChannelMenu: (LiveChannel) -> Unit,
     onProgressMenu: (WatchProgress) -> Unit,
 ) {
     when (row) {
         HomeRow.CONTINUE_WATCHING -> item(key = "continue") {
-            ContinueWatchingRow(state.continueWatching, imageLoader, actions, focus) { onProgressMenu(it) }
+            ContinueWatchingRow(state.continueWatching, imageLoader, actions, place) { onProgressMenu(it) }
         }
         HomeRow.FAVORITES -> item(key = "favorites") {
             ChannelsRow(
                 stringResource(R.string.home_row_favorites),
                 state.homeFavorites,
                 imageLoader,
-                focus,
+                place,
                 onPlay = actions.onPlayFavorite,
             ) { onChannelMenu(it) }
         }
@@ -168,22 +177,26 @@ private fun LazyListScope.homeRow(
                 stringResource(R.string.home_row_recent),
                 state.recentChannels,
                 imageLoader,
-                focus,
+                place,
                 onPlay = actions.onPlayRecent,
             ) { onChannelMenu(it) }
         }
         HomeRow.LIVE_TV -> {
             item(key = "categories") {
                 val hasFavorites = state.favorites.isNotEmpty()
-                CategoriesRow(state.categories, hasFavorites, actions, focus, onCategoryFocused)
+                CategoriesRow(state.categories, hasFavorites, actions, place, onCategoryFocused)
             }
             // The focused category's channels stay right under the categories.
             state.preview?.takeIf { it.channels.isNotEmpty() }?.let { preview ->
-                item(key = "preview") { PreviewRow(preview, imageLoader, actions) { onChannelMenu(it) } }
+                item(key = PREVIEW_ROW) {
+                    PreviewRow(preview, imageLoader, actions, place.copy(id = PREVIEW_ROW, isFirst = false)) {
+                        onChannelMenu(it)
+                    }
+                }
             }
         }
         HomeRow.ON_DEMAND -> item(key = "vod") {
-            VodCategoriesRow(state.vodCategories, state.myListCount, actions, focus)
+            VodCategoriesRow(state.vodCategories, state.myListCount, actions, place)
         }
     }
 }

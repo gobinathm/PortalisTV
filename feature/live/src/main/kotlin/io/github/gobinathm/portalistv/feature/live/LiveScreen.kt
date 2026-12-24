@@ -18,10 +18,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -61,6 +65,9 @@ import io.github.gobinathm.portalistv.core.model.groupCategories
 import io.github.gobinathm.portalistv.core.model.nowNext
 import android.text.format.DateFormat as AndroidDateFormat
 import io.github.gobinathm.portalistv.core.designsystem.R as DesignR
+
+/** How many channels stay visible above the one just played, for where it was in the list. */
+private const val ROWS_ABOVE_PLAYED = 2
 
 /**
  * Live TV: a category rail on the left and the selected category's channels on the right.
@@ -142,6 +149,11 @@ private fun LiveContent(
     actions: LiveActions,
     modifier: Modifier = Modifier,
 ) {
+    // The channel played last, kept while the player is open so Back returns to it.
+    var played by rememberSaveable { mutableStateOf<String?>(null) }
+    val channelFocus = remember {
+        ChannelFocus(played, onPlay = { played = it.id }).apply { pending = state.channels.any { it.id == channelId } }
+    }
     Row(
         modifier = modifier
             .fillMaxSize()
@@ -166,9 +178,16 @@ private fun LiveContent(
             modifier = Modifier.width(320.dp).fillMaxHeight(),
             onToggleGroup = { key -> expanded = if (expanded == key) null else key },
             onFocusSelect = actions.onFocusCategory,
+            takeFocus = remember { !channelFocus.pending },
         )
-        ChannelPane(state, imageLoader, actions, Modifier.weight(1f).fillMaxHeight())
+        ChannelPane(state, imageLoader, actions, channelFocus, Modifier.weight(1f).fillMaxHeight())
     }
+}
+
+/** The channel that takes focus when the list appears after playing it: [channelId]; [pending] until it has. */
+private class ChannelFocus(val channelId: String?, val onPlay: (LiveChannel) -> Unit) {
+    val requester = FocusRequester()
+    var pending = false
 }
 
 @Composable
@@ -176,6 +195,7 @@ private fun ChannelPane(
     state: LiveUiState,
     imageLoader: ImageLoader?,
     actions: LiveActions,
+    channelFocus: ChannelFocus,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.padding(end = Spacing.screenHorizontal), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
@@ -200,7 +220,7 @@ private fun ChannelPane(
                 }
             }
         } else {
-            ChannelList(state, imageLoader, actions)
+            ChannelList(state, imageLoader, actions, channelFocus)
         }
     }
 }
@@ -239,12 +259,20 @@ private fun PaneHeader(state: LiveUiState, onOpenGuide: () -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ChannelList(state: LiveUiState, imageLoader: ImageLoader?, actions: LiveActions) {
+private fun ChannelList(
+    state: LiveUiState,
+    imageLoader: ImageLoader?,
+    actions: LiveActions,
+    channelFocus: ChannelFocus,
+) {
     val context = LocalContext.current
     // Follows the TV's 12/24-hour setting.
     val timeFormat = remember(context) { AndroidDateFormat.getTimeFormat(context) }
-    // A new list per category, so each starts at the top.
-    val listState = remember(state.selectedCategoryId) { LazyListState(cacheWindow = rowsAhead()) }
+    // A new list per category, so each starts at the top, or near the channel just played.
+    val listState = remember(state.selectedCategoryId) {
+        val played = if (channelFocus.pending) state.channels.indexOfFirst { it.id == channelFocus.channelId } else 0
+        LazyListState(cacheWindow = rowsAhead(), firstVisibleItemIndex = (played - ROWS_ABOVE_PLAYED).coerceAtLeast(0))
+    }
     LazyColumn(
         state = listState,
         modifier = Modifier.focusGroup().focusRestorer(),
@@ -259,8 +287,16 @@ private fun ChannelList(state: LiveUiState, imageLoader: ImageLoader?, actions: 
                 favorite = channel.id in state.favoriteIds,
                 imageLoader = imageLoader,
                 timeFormat = timeFormat,
-                onClick = { actions.onPlay(channel) },
+                onClick = {
+                    channelFocus.onPlay(channel)
+                    actions.onPlay(channel)
+                },
                 onLongClick = { actions.onHoldChannel(channel) },
+                modifier = if (channel.id == channelFocus.channelId) {
+                    Modifier.focusRequester(channelFocus.requester)
+                } else {
+                    Modifier
+                },
             )
         }
         if (state.failed) {
@@ -271,6 +307,13 @@ private fun ChannelList(state: LiveUiState, imageLoader: ImageLoader?, actions: 
                 ) { Text(stringResource(R.string.live_retry)) }
             }
         }
+    }
+    LaunchedEffect(Unit) {
+        if (!channelFocus.pending) return@LaunchedEffect
+        channelFocus.pending = false
+        // The rows are laid out first; one that isn't on screen can't take focus.
+        withFrameNanos { }
+        runCatching { channelFocus.requester.requestFocus() }
     }
     LaunchedEffect(listState) {
         snapshotFlow {

@@ -78,13 +78,7 @@ private fun InternalPlayback(ui: PlayerUiState, player: Player, viewModel: Playe
     val screenActions = PlayerUi(showOverlay = { layers.overlayVisible = true }, openPanel = { layers.panel = it })
     PlaybackLifecycle(viewModel, keepScreenOn = !sleep.stopped)
     BackHandler(enabled = layers.anyOpen, onBack = layers::closeTop)
-    LaunchedEffect(layers.overlayVisible, interaction, layers.panel) {
-        // Panels stay until closed; the control bar hides after a pause.
-        if (layers.overlayVisible && layers.panel == null) {
-            delay(OVERLAY_TIMEOUT_MS)
-            layers.hideControls()
-        }
-    }
+    HideControlsWhenIdle(layers, interaction, paused = playback.status == PlaybackState.Status.PAUSED)
     // A new channel shows its title briefly.
     LaunchedEffect(ui.channel?.id) {
         if (ui.channel != null) layers.showControls()
@@ -104,7 +98,7 @@ private fun InternalPlayback(ui: PlayerUiState, player: Player, viewModel: Playe
                     if (event.type == KeyEventType.KeyDown) viewModel.wakeFromSleep()
                     return@onPreviewKeyEvent true
                 }
-                if (layers.onBackKey(event)) return@onPreviewKeyEvent true
+                if (layers.onBackKey(event) || layers.onOkKey(event)) return@onPreviewKeyEvent true
                 event.type == KeyEventType.KeyDown &&
                     viewModel.handleKey(
                         event.nativeKeyEvent,
@@ -125,7 +119,7 @@ private fun InternalPlayback(ui: PlayerUiState, player: Player, viewModel: Playe
     ) {
         player.VideoSurface(Modifier.fillMaxSize())
         // The small window shows only the picture.
-        if (!inPip) StatusLayer(ui, playback, sleep)
+        if (!inPip) StatusLayer(ui, playback, sleep, controlsVisible = layers.overlayVisible)
         val openPanel = layers.panel
         when {
             inPip -> Unit
@@ -137,8 +131,20 @@ private fun InternalPlayback(ui: PlayerUiState, player: Player, viewModel: Playe
                 sleep = sleep,
                 returnFocusTo = layers.lastPanel,
                 onOpenPanel = { layers.panel = it },
+                onScrub = viewModel::scrub,
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
+        }
+    }
+}
+
+/** Panels stay until closed, and the control bar while [paused]; otherwise it hides by itself. */
+@Composable
+private fun HideControlsWhenIdle(layers: PlayerLayers, interaction: Int, paused: Boolean) {
+    LaunchedEffect(layers.overlayVisible, interaction, layers.panel, paused) {
+        if (layers.overlayVisible && layers.panel == null && !paused) {
+            delay(OVERLAY_TIMEOUT_MS)
+            layers.hideControls()
         }
     }
 }
@@ -152,7 +158,12 @@ private fun PlaybackLifecycle(viewModel: PlayerViewModel, keepScreenOn: Boolean)
 
 /** Messages over the picture: loading and errors in the middle, a typed channel number at the top. */
 @Composable
-private fun BoxScope.StatusLayer(ui: PlayerUiState, playback: PlaybackState, sleep: SleepTimer) {
+private fun BoxScope.StatusLayer(
+    ui: PlayerUiState,
+    playback: PlaybackState,
+    sleep: SleepTimer,
+    controlsVisible: Boolean,
+) {
     if (sleep.stopped) {
         Text(
             stringResource(R.string.player_sleep_stopped),
@@ -165,7 +176,10 @@ private fun BoxScope.StatusLayer(ui: PlayerUiState, playback: PlaybackState, sle
     SleepNotice(sleep, Modifier.align(Alignment.TopStart).padding(Spacing.screenHorizontal))
     // While choosing where to seek, the bar says it all; a "buffering" note would only distract.
     if (ui.scrubTargetMs == null) PlaybackStatus(ui, playback, Modifier.align(Alignment.Center))
-    ui.scrubTargetMs?.let { ScrubBar(it, playback, Modifier.align(Alignment.BottomCenter)) }
+    // The controls have their own seek bar.
+    if (!controlsVisible) {
+        ui.scrubTargetMs?.let { ScrubBar(it, playback, Modifier.align(Alignment.BottomCenter)) }
+    }
     NumberEntry(ui, Modifier.align(Alignment.TopEnd).padding(Spacing.screenHorizontal))
     FavoriteNotice(ui, Modifier.align(Alignment.TopEnd).padding(Spacing.screenHorizontal))
 }

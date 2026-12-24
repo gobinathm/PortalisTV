@@ -58,8 +58,9 @@ Foundation first: no user-facing feature is built until security, storage, CI an
 - [x] Black theme is fully black, for OLED TVs
 - [x] On Demand opens on rows: Continue watching, Recently added, and one per language, with the focused title's details; See all opens a whole language
 - [x] Catch-up: go left in the TV guide to past programmes and play them, with pause and skipping, on portals that keep them
-- [ ] Home keeps its place: Back from a Live TV or On demand category returns to that category's tile, not another one
-- [ ] Player: the seek bar can be moved while the controls are showing
+- [x] Home and the channel list keep their place: Back returns to the tile, card or channel that was opened
+- [ ] A large On demand language opens faster: Hindi took 15–25 s, as every category's first page loads before anything shows
+- [x] Player: the seek bar can be moved while the controls are showing; OK shows smaller controls without pausing
 - [ ] Meet the 16 ms [scrolling budget](ARCHITECTURE.md#performance-budget) everywhere (M4). Rows just off screen are now prepared between key presses: channel list P95 16.6 → 14.6 ms on the Google TV Streamer (one run each). By Android's own frame statistics, which count more of each frame, the On Demand grid went from 31 to 20 ms and the guide from 30–32 to 21–26 ms (two runs each way). Before that, rows that appeared in one frame spent most of it laying out text and drawing images, in the grid and the guide
 
 ## v1.1
