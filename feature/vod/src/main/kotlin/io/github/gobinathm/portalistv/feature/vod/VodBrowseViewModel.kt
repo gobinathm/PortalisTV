@@ -29,8 +29,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import java.io.IOException
 import javax.inject.Inject
 
@@ -109,7 +107,9 @@ class VodBrowseViewModel @Inject constructor(
 
     /** The whole language's pages, started over with every filter. */
     private var groupPages: MergedPages? = null
-    private val requests = Semaphore(MAX_REQUESTS)
+
+    /** The last grid index on screen. */
+    private var lastVisible = 0
 
     init {
         loadCategories()
@@ -196,6 +196,7 @@ class VodBrowseViewModel @Inject constructor(
         itemsJob?.cancel()
         itemsJob = null
         groupPages = null
+        lastVisible = 0
         _state.update { it.copy(filter = filter, pages = PagedItems(it.selectedCategoryId), loadingItems = false) }
         if (_state.value.showingMyList) showMyList() else loadMore()
     }
@@ -231,6 +232,7 @@ class VodBrowseViewModel @Inject constructor(
 
     /** Called with the last grid index on screen; loads the next page when it gets close. */
     fun onScrolledTo(lastVisibleIndex: Int) {
+        lastVisible = lastVisibleIndex
         if (_state.value.pages.needsMore(lastVisibleIndex)) loadMore()
     }
 
@@ -281,7 +283,7 @@ class VodBrowseViewModel @Inject constructor(
                 // The first page shows at once. Later ones come a few at a time and reach the grid in
                 // one update: every update lays the screen out again, which stutters scrolling on a TV.
                 // A page can be all adult items, so keep going until something new shows or the list ends.
-                // A page of a whole language is already one page of each of its categories.
+                // A page of a whole language is already a page of several categories.
                 val batch = if (start.loadedPages == 0 || start.categoryId == WHOLE_GROUP) 1 else PAGES_PER_LOAD
                 val rowId = rowOf(start.categoryId)
                 var pages = start
@@ -294,6 +296,8 @@ class VodBrowseViewModel @Inject constructor(
                     fetched++
                 } while (!pages.complete && (fetched < batch || pages.items.size == start.items.size))
                 _state.update { it.copy(pages = pages, loadingItems = false) }
+                // A short page may leave the grid without enough to scroll, which is what asks for more.
+                onScrolledTo(lastVisible)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {
@@ -305,8 +309,8 @@ class VodBrowseViewModel @Inject constructor(
 
     private suspend fun loadPage(from: ContentSource, pages: PagedItems<VodItem>, filter: VodFilter) =
         if (pages.categoryId == WHOLE_GROUP) {
-            val merged = groupPages ?: MergedPages(openMembers()) { categoryId, page ->
-                requests.withPermit { from.vodItems(categoryId, page, filter) }
+            val merged = groupPages ?: MergedPages(openMembers(), perLoad = MAX_REQUESTS) { categoryId, page ->
+                from.vodItems(categoryId, page, filter)
             }.also { groupPages = it }
             merged.load(pages.nextPage)
         } else {
@@ -328,6 +332,8 @@ class VodBrowseViewModel @Inject constructor(
 
         /** Selects every category of the language shown; not a portal category id. */
         const val WHOLE_GROUP = "portalis:group"
+
+        /** Categories of a whole language asked at once; their titles show before the next ones are asked. */
         private const val MAX_REQUESTS = 3
         const val ARG_PROFILE_ID = "profileId"
         const val ARG_CATEGORY_ID = "categoryId"

@@ -10,35 +10,52 @@ import java.io.IOException
 
 /**
  * Several categories listed as one, for a whole language: portals only list one category at a time.
- * Page n holds page n of each category that has one, taking turns, so the newest of each come first.
- * A category that fails is left out of that page; it fails as a whole only when all of them do.
+ * Each load asks [perLoad] categories at once, first for their first pages, then for the second ones
+ * and so on, and mixes what they return, taking turns. A language can have dozens of categories, so
+ * asking all of them before showing anything would take a while.
+ * A category that fails is left out; loading fails only when all the ones left do.
  */
 internal class MergedPages(
-    private val categoryIds: List<String>,
+    categoryIds: List<String>,
+    private val perLoad: Int = categoryIds.size.coerceAtLeast(1),
     private val loadPage: suspend (categoryId: String, page: Int) -> PagedResult<VodItem>,
 ) {
-    private var pageCounts: Map<String, Int> = emptyMap()
-    private var totalItems = 0
+    private class Request(val categoryId: String, val page: Int)
 
+    private var waiting = categoryIds.map { Request(it, page = 1) }
+    private var titles = 0
+
+    /**
+     * The next titles, as [page] of the merged list. The total stays 0 until every category has told
+     * its own; until then it would be far too low.
+     */
     suspend fun load(page: Int): PagedResult<VodItem> {
-        val asked = categoryIds.filter { page == 1 || page <= (pageCounts[it] ?: 0) }
-        if (asked.isEmpty()) return PagedResult(emptyList(), totalItems, pageCount())
-        val results = coroutineScope { asked.map { id -> async { id to attempt(id, page) } }.awaitAll() }
-        val loaded = results.mapNotNull { (id, result) -> result.getOrNull()?.let { id to it } }
-        if (loaded.isEmpty()) throw checkNotNull(results.first().second.exceptionOrNull())
-        if (page == 1) {
-            pageCounts = loaded.associate { (id, result) -> id to result.pageCount }
-            totalItems = loaded.sumOf { (_, result) -> result.totalItems }
+        var left = waiting
+        var error: IOException? = null
+        var loaded = emptyList<Pair<Request, PagedResult<VodItem>>>()
+        while (loaded.isEmpty() && left.isNotEmpty()) {
+            val results = coroutineScope { left.take(perLoad).map { async { it to attempt(it) } }.awaitAll() }
+            left = left.drop(perLoad)
+            loaded = results.mapNotNull { (request, result) -> result.getOrNull()?.let { request to it } }
+            error = error ?: results.firstNotNullOfOrNull { (_, result) -> result.exceptionOrNull() as? IOException }
         }
-        return PagedResult(takeTurns(loaded.map { it.second.items }), totalItems, pageCount())
+        // Nothing left works, e.g. the connection is down: keep the list as it was, to try again.
+        if (loaded.isEmpty() && error != null) throw error
+        titles += loaded.sumOf { (request, result) -> if (request.page == 1) result.totalItems else 0 }
+        waiting = left + loaded
+            .filter { (request, result) -> request.page < result.pageCount }
+            .map { (request, _) -> Request(request.categoryId, request.page + 1) }
+        return PagedResult(
+            items = takeTurns(loaded.map { (_, result) -> result.items }),
+            totalItems = if (waiting.any { it.page == 1 }) 0 else titles,
+            pageCount = if (waiting.isEmpty()) page else page + 1,
+        )
     }
 
-    private fun pageCount() = pageCounts.values.maxOrNull() ?: 1
-
-    private suspend fun attempt(categoryId: String, page: Int): Result<PagedResult<VodItem>> = try {
-        Result.success(loadPage(categoryId, page))
+    private suspend fun attempt(request: Request): Result<PagedResult<VodItem>> = try {
+        Result.success(loadPage(request.categoryId, request.page))
     } catch (e: IOException) {
-        Log.w("Vod", e) { "Category $categoryId could not be loaded" }
+        Log.w("Vod", e) { "Category ${request.categoryId} could not be loaded" }
         Result.failure(e)
     }
 
