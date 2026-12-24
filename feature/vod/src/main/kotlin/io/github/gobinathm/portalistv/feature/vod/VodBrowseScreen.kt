@@ -46,6 +46,7 @@ import io.github.gobinathm.portalistv.core.designsystem.component.ChoiceOption
 import io.github.gobinathm.portalistv.core.designsystem.component.PinDialog
 import io.github.gobinathm.portalistv.core.designsystem.component.PosterImageCard
 import io.github.gobinathm.portalistv.core.designsystem.component.TextInputDialog
+import io.github.gobinathm.portalistv.core.designsystem.component.announced
 import io.github.gobinathm.portalistv.core.designsystem.component.backdrop
 import io.github.gobinathm.portalistv.core.designsystem.component.groupOf
 import io.github.gobinathm.portalistv.core.designsystem.component.mark
@@ -152,7 +153,7 @@ private fun VodBrowseContent(
                     Modifier.padding(horizontal = Spacing.m),
                     verticalArrangement = Arrangement.spacedBy(Spacing.m),
                 ) {
-                    Text(stringResource(message), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Hint(stringResource(message), Modifier.announced())
                     if (state.failed) {
                         Button(
                             onClick = onRetry,

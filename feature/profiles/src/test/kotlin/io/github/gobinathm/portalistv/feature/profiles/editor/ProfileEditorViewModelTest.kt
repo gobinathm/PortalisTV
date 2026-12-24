@@ -127,6 +127,96 @@ class ProfileEditorViewModelTest {
     }
 
     @Test
+    fun `leaving untouched or restored fields loses nothing`() {
+        val vm = viewModel(id = repository.add(TestProfiles.minimal()))
+        val name = vm.draft.name
+        assertThat(vm.state.value.hasUnsavedChanges).isFalse()
+        vm.update { it.copy(name = "Other") }
+        assertThat(vm.state.value.hasUnsavedChanges).isTrue()
+        vm.update { it.copy(name = name) }
+        assertThat(vm.state.value.hasUnsavedChanges).isFalse()
+    }
+
+    @Test
+    fun `a new profile has nothing to lose until something is entered`() {
+        val vm = viewModel()
+        assertThat(vm.state.value.hasUnsavedChanges).isFalse()
+        vm.setPortalUrl("https://portal.invalid/c/")
+        assertThat(vm.state.value.hasUnsavedChanges).isTrue()
+    }
+
+    @Test
+    fun `a new profile says its MAC address is made up until the user enters one`() {
+        val vm = viewModel()
+        assertThat(vm.state.value.macMadeUp).isTrue()
+        vm.update { it.copy(device = it.device.copy(mac = Secret("00:1A:79:12:34:56"))) }
+        assertThat(vm.state.value.macMadeUp).isFalse()
+        vm.generateMac()
+        assertThat(vm.state.value.macMadeUp).isTrue()
+    }
+
+    @Test
+    fun `a saved profile's MAC address isn't called made up`() {
+        assertThat(viewModel(id = repository.add(TestProfiles.minimal())).state.value.macMadeUp).isFalse()
+    }
+
+    @Test
+    fun `a plain HTTP address is asked about before it is used`() {
+        val vm = viewModel()
+        vm.setPortalUrl("http://portal.invalid/c/")
+        assertThat(vm.state.value.insecureUrl).isEqualTo("http://portal.invalid/c/")
+        assertThat(vm.draft.portal.url.value).isEmpty()
+
+        vm.allowInsecureUrl()
+        assertThat(vm.state.value.insecureUrl).isNull()
+        assertThat(vm.draft.portal.url.value).isEqualTo("http://portal.invalid/c/")
+        assertThat(vm.draft.portal.allowInsecureHttp).isTrue()
+    }
+
+    @Test
+    fun `declining a plain HTTP address changes nothing`() {
+        val vm = viewModel()
+        vm.setPortalUrl("http://portal.invalid/c/")
+        vm.declineInsecureUrl()
+        assertThat(vm.state.value.insecureUrl).isNull()
+        assertThat(vm.state.value.hasUnsavedChanges).isFalse()
+    }
+
+    @Test
+    fun `a secure address, or HTTP already allowed, isn't asked about`() {
+        val vm = viewModel()
+        vm.setPortalUrl("https://portal.invalid/c/")
+        assertThat(vm.state.value.insecureUrl).isNull()
+        vm.update { it.copy(portal = it.portal.copy(allowInsecureHttp = true)) }
+        vm.setPortalUrl("http://portal.invalid/c/")
+        assertThat(vm.state.value.insecureUrl).isNull()
+        assertThat(vm.draft.portal.url.value).isEqualTo("http://portal.invalid/c/")
+    }
+
+    @Test
+    fun `saving a new profile reports it, so it can be opened`() {
+        val vm = viewModel()
+        vm.update { it.copy(name = "Living room") }
+        vm.setPortalUrl("https://portal.invalid/c/")
+        vm.save()
+        assertThat(vm.state.value.createdId).isEqualTo(1L)
+    }
+
+    @Test
+    fun `saving an existing profile only closes the editor`() {
+        val vm = viewModel(id = repository.add(TestProfiles.minimal()))
+        vm.save()
+        assertThat(vm.state.value.finished).isTrue()
+        assertThat(vm.state.value.createdId).isNull()
+    }
+
+    @Test
+    fun `only errors in advanced settings open them`() {
+        assertThat(setOf(ProfileError.NAME_REQUIRED, ProfileError.URL_INSECURE).anyAdvanced()).isFalse()
+        assertThat(setOf(ProfileError.NAME_REQUIRED, ProfileError.PROXY_HOST_REQUIRED).anyAdvanced()).isTrue()
+    }
+
+    @Test
     fun `a profile that no longer exists closes the editor`() {
         assertThat(viewModel(id = 99).state.value.finished).isTrue()
     }

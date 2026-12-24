@@ -11,6 +11,7 @@ import io.github.gobinathm.portalistv.core.data.ProfileDefaults
 import io.github.gobinathm.portalistv.core.data.ProfileError
 import io.github.gobinathm.portalistv.core.data.ProfileRepository
 import io.github.gobinathm.portalistv.core.data.normalized
+import io.github.gobinathm.portalistv.core.data.usesPlainHttp
 import io.github.gobinathm.portalistv.core.data.validate
 import io.github.gobinathm.portalistv.core.model.DeviceIds
 import io.github.gobinathm.portalistv.core.model.Firmware
@@ -34,9 +35,27 @@ data class EditorUiState(
     val saveFailed: Boolean = false,
     /** The editor should close: saved, deleted, or the profile no longer exists. */
     val finished: Boolean = false,
-)
+    /** The profile as it was opened, to tell whether leaving would lose anything. */
+    val original: Profile? = null,
+    /** The MAC address this app made up, if any; the provider won't know it. */
+    val generatedMac: Secret? = null,
+    /** A plain HTTP address entered and not yet agreed to. */
+    val insecureUrl: String? = null,
+    /** The new profile just saved, ready to open. */
+    val createdId: Long? = null,
+) {
+    val hasUnsavedChanges: Boolean get() = !finished && draft != original
+
+    val macMadeUp: Boolean get() = generatedMac != null && draft?.device?.mac == generatedMac
+}
+
+/** Errors in fields that sit under Advanced. */
+private val advancedErrors = setOf(ProfileError.PROXY_HOST_REQUIRED, ProfileError.PROXY_PORT_INVALID)
+
+internal fun Set<ProfileError>.anyAdvanced(): Boolean = any { it in advancedErrors }
 
 @HiltViewModel
+@Suppress("TooManyFunctions") // One entry point per thing the form can do.
 class ProfileEditorViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: ProfileRepository,
@@ -52,7 +71,17 @@ class ProfileEditorViewModel @Inject constructor(
         viewModelScope.launch {
             val profile = if (profileId == 0L) defaults.newProfile() else repository.get(profileId)
             _state.update {
-                if (profile == null) it.copy(finished = true) else it.copy(draft = profile, errors = check(profile))
+                if (profile == null) {
+                    it.copy(finished = true)
+                } else {
+                    val generatedMac = profile.device.mac.takeIf { profileId == 0L }
+                    it.copy(
+                        draft = profile,
+                        original = profile,
+                        generatedMac = generatedMac,
+                        errors = check(profile),
+                    )
+                }
             }
         }
     }
@@ -103,7 +132,31 @@ class ProfileEditorViewModel @Inject constructor(
         profile.copy(device = profile.device.copy(userAgent = userAgent))
     }
 
-    fun generateMac() = update { it.copy(device = it.device.copy(mac = Secret(defaults.randomMac()))) }
+    fun generateMac() {
+        val mac = Secret(defaults.randomMac())
+        _state.update { it.copy(generatedMac = mac) }
+        update { it.copy(device = it.device.copy(mac = mac)) }
+    }
+
+    /** Takes the portal address, or asks first if it's plain HTTP and that isn't allowed yet. */
+    fun setPortalUrl(url: String) {
+        val entered = _state.value.draft?.withUrl(url) ?: return
+        if (entered.usesPlainHttp && !entered.portal.allowInsecureHttp) {
+            _state.update { it.copy(insecureUrl = url) }
+        } else {
+            update { it.withUrl(url) }
+        }
+    }
+
+    fun allowInsecureUrl() {
+        val url = _state.value.insecureUrl ?: return
+        _state.update { it.copy(insecureUrl = null) }
+        update { profile -> profile.withUrl(url).let { it.copy(portal = it.portal.copy(allowInsecureHttp = true)) } }
+    }
+
+    fun declineInsecureUrl() = _state.update { it.copy(insecureUrl = null) }
+
+    private fun Profile.withUrl(url: String) = copy(portal = portal.copy(url = Secret(url)))
 
     fun resetDeviceIds() = update { profile ->
         profile.copy(
@@ -129,10 +182,17 @@ class ProfileEditorViewModel @Inject constructor(
     private fun persist(draft: Profile) {
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
-            val saved = runCatching { repository.save(draft) }
+            val savedId = runCatching { repository.save(draft) }
                 .onFailure { Log.e(TAG, it) { "Profile could not be saved" } }
-                .isSuccess
-            _state.update { it.copy(busy = false, finished = saved, saveFailed = !saved) }
+                .getOrNull()
+            _state.update {
+                it.copy(
+                    busy = false,
+                    finished = savedId != null,
+                    saveFailed = savedId == null,
+                    createdId = savedId?.takeIf { profileId == 0L },
+                )
+            }
         }
     }
 

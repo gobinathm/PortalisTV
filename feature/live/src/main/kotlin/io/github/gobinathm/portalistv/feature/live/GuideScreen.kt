@@ -18,19 +18,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableLongState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -52,6 +55,7 @@ import androidx.tv.material3.Text
 import coil3.ImageLoader
 import io.github.gobinathm.portalistv.core.designsystem.component.ChannelLogo
 import io.github.gobinathm.portalistv.core.designsystem.component.backdrop
+import io.github.gobinathm.portalistv.core.designsystem.component.rememberReturnFocus
 import io.github.gobinathm.portalistv.core.designsystem.theme.Spacing
 import io.github.gobinathm.portalistv.core.model.LiveChannel
 import io.github.gobinathm.portalistv.core.model.Programme
@@ -89,7 +93,7 @@ fun GuideScreen(
     val timeFormat = remember(context) { AndroidDateFormat.getTimeFormat(context) }
     // The earliest the timeline goes: the half hour around now, from when the guide was opened.
     val earliest = remember { halfHourBefore(System.currentTimeMillis()) }
-    var windowStart by remember { mutableLongStateOf(earliest) }
+    var windowStart by rememberWindowStart(earliest)
     var focused by remember { mutableStateOf<GuideBlock?>(null) }
     // Glides to the new position rather than jumping. Relative to [earliest]: a Float can't hold epoch millis.
     val shownOffset = animateFloatAsState((windowStart - earliest).toFloat(), label = "guide")
@@ -99,23 +103,22 @@ fun GuideScreen(
         GuideHeader(state, glide, timeFormat, focused?.programme)
         val listState = rememberLazyListState()
         val firstFocus = remember { FocusRequester() }
+        val returning = rememberReturnFocus()
+        // Back from the player: the channel that was played. Otherwise the first one.
+        val focusChannel = remember(state.channels.isNotEmpty()) {
+            (state.channels.firstOrNull { returning.isReturning(it.id) } ?: state.channels.firstOrNull())?.id
+        }
         // Every row's timeline has the same width, so it's measured once here: a BoxWithConstraints
         // in each row would compose every row twice while scrolling.
         BoxWithConstraints(Modifier.weight(1f)) {
             val timelineWidth = maxWidth - Spacing.screenHorizontal * 2 - ChannelColumnWidth
-            val density = LocalDensity.current
-            val scale = remember(timelineWidth, density) {
-                TimelineScale(
-                    dpPerMs = timelineWidth / GUIDE_SPAN_MS.toFloat(),
-                    pxPerMs = with(density) { timelineWidth.toPx() } / GUIDE_SPAN_MS,
-                )
-            }
+            val scale = rememberTimelineScale(timelineWidth)
             LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(horizontal = Spacing.screenHorizontal, vertical = Spacing.s),
                 verticalArrangement = Arrangement.spacedBy(Spacing.xs),
             ) {
-                itemsIndexed(state.channels, key = { _, channel -> channel.id }) { index, channel ->
+                items(state.channels, key = { it.id }) { channel ->
                     GuideRow(
                         channel = channel,
                         programmes = state.guide[channel.id].orEmpty(),
@@ -123,12 +126,15 @@ fun GuideScreen(
                         scale = scale,
                         nowMillis = state.nowMillis,
                         imageLoader = imageLoader,
-                        firstFocus = firstFocus.takeIf { index == 0 },
+                        firstFocus = firstFocus.takeIf { channel.id == focusChannel },
                         onFocusBlock = { block ->
                             focused = block
                             windowStart = windowFor(block, windowStart, earliest)
                         },
-                        onClick = { onPlay(channel, state.selectedCategoryId, viewModel.pageOf(channel)) },
+                        onClick = {
+                            returning.open(channel.id)
+                            onPlay(channel, state.selectedCategoryId, viewModel.pageOf(channel))
+                        },
                     )
                 }
             }
@@ -139,10 +145,25 @@ fun GuideScreen(
                 }.collect { (first, last) -> viewModel.onVisible(first, last) }
             }
         }
-        LaunchedEffect(state.channels.isNotEmpty()) {
-            if (state.channels.isNotEmpty()) runCatching { firstFocus.requestFocus() }
-        }
+        FocusOnceShown(firstFocus, shown = state.channels.isNotEmpty())
     }
+}
+
+@Composable
+private fun FocusOnceShown(focus: FocusRequester, shown: Boolean) {
+    LaunchedEffect(shown) {
+        if (!shown) return@LaunchedEffect
+        // The rows are laid out a frame later; focusing one before that fails.
+        withFrameNanos { }
+        runCatching { focus.requestFocus() }
+    }
+}
+
+/** The timeline's position, kept while a channel plays, but never before [earliest]. */
+@Composable
+private fun rememberWindowStart(earliest: Long): MutableLongState {
+    val start = rememberSaveable { mutableLongStateOf(earliest) }
+    return remember { start.apply { if (longValue < earliest) longValue = earliest } }
 }
 
 /**
@@ -156,6 +177,17 @@ private class Glide(val earliest: Long, val target: Long, private val shownOffse
 
 /** How wide a millisecond of the timeline is. */
 private class TimelineScale(val dpPerMs: Dp, val pxPerMs: Float)
+
+@Composable
+private fun rememberTimelineScale(timelineWidth: Dp): TimelineScale {
+    val density = LocalDensity.current
+    return remember(timelineWidth, density) {
+        TimelineScale(
+            dpPerMs = timelineWidth / GUIDE_SPAN_MS.toFloat(),
+            pxPerMs = with(density) { timelineWidth.toPx() } / GUIDE_SPAN_MS,
+        )
+    }
+}
 
 /** Shifts content laid out relative to [Glide.target] to where the timeline is shown right now. */
 private fun Modifier.glide(glide: Glide, pxPerMs: Float): Modifier = graphicsLayer {
@@ -174,7 +206,7 @@ private fun GuideHeader(state: LiveUiState, glide: Glide, timeFormat: DateFormat
             stringResource(R.string.guide_title, category?.label().orEmpty()),
             style = MaterialTheme.typography.headlineMedium,
         )
-        ProgrammeDetails(focused, timeFormat)
+        ProgrammeDetails(focused, state.nowMillis, timeFormat)
         Row(Modifier.fillMaxWidth().padding(top = Spacing.s)) {
             Box(Modifier.width(ChannelColumnWidth))
             BoxWithConstraints(Modifier.weight(1f).height(24.dp).clipToBounds()) {
@@ -199,7 +231,7 @@ private fun GuideHeader(state: LiveUiState, glide: Glide, timeFormat: DateFormat
 
 /** The focused programme's time, title and description. Its height is fixed, so the rows below don't move. */
 @Composable
-private fun ProgrammeDetails(programme: Programme?, timeFormat: DateFormat) {
+private fun ProgrammeDetails(programme: Programme?, nowMillis: Long, timeFormat: DateFormat) {
     Column(Modifier.fillMaxWidth().height(DetailsHeight).padding(top = Spacing.xs)) {
         if (programme == null) return@Column
         Text(
@@ -213,12 +245,14 @@ private fun ProgrammeDetails(programme: Programme?, timeFormat: DateFormat) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        val later = programme.startMillis > nowMillis
+        if (later) Text(stringResource(R.string.guide_later), style = MaterialTheme.typography.bodySmall, maxLines = 1)
         programme.description?.let {
             Text(
                 it,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
+                maxLines = if (later) 1 else 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }

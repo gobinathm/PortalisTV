@@ -83,7 +83,8 @@ fun groupKeyOfEntry(entryId: String): String? =
 
 /**
  * A vertical list of categories at the left of a browse screen. Resting on one selects it; the
- * selected one takes focus when the rail appears, even if it's far down the list.
+ * selected one takes focus when the rail appears, even if it's far down the list, unless [takeFocus]
+ * is false because something else on the screen should have it.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -95,6 +96,7 @@ fun CategoryRail(
     onToggleGroup: (groupKey: String) -> Unit = {},
     /** Selecting by resting on an entry; may decline, e.g. for a locked category. */
     onFocusSelect: (String) -> Unit = onSelect,
+    takeFocus: Boolean = true,
 ) {
     val selectedFocus = remember { FocusRequester() }
     var focused by remember { mutableStateOf<String?>(null) }
@@ -133,13 +135,14 @@ fun CategoryRail(
             if (id != currentSelection) currentOnFocusSelect(id)
         }
     }
-    LaunchedEffect(entries.isNotEmpty()) {
+    LaunchedEffect(entries.isNotEmpty(), takeFocus) {
         val index = entries.indexOfFirst { it.id == currentSelection }
         if (index < 0) return@LaunchedEffect
         // A category opened from Home may be far down the rail: bring it on screen, let it be laid
         // out, then focus it. Focusing an item that isn't composed fails, and the first one would
         // take focus and select itself.
         listState.scrollToItem(index)
+        if (!takeFocus) return@LaunchedEffect
         withFrameNanos { }
         runCatching { selectedFocus.requestFocus() }
     }

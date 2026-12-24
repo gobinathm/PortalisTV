@@ -80,6 +80,7 @@ data class Hardware(
     val version: String? = null,
 )
 
+/** Saved, but nothing reads these yet, so no screen shows them: see docs/ROADMAP.md. */
 data class Compatibility(
     val ministraMode: Boolean = false,
     /** Lets the portal see that this is not a real set-top box. */
@@ -88,6 +89,7 @@ data class Compatibility(
 
 data class Playback(
     val engine: PlayerEngine = PlayerEngine.VLC,
+    // From here on saved, but nothing reads them yet, so no screen shows them: see docs/ROADMAP.md.
     val udpxyEnabled: Boolean = false,
     val udpxyUrl: String? = null,
     /** Forces the multicast protocol behind UDPXY, or null to keep the portal's. */

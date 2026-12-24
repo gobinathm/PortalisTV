@@ -23,4 +23,6 @@
     <string name="guide_no_info">No information</string>
     <!-- Start time, end time, programme title, e.g. "19:00 – 20:30  The News" -->
     <string name="guide_programme_heading">%1$s – %2$s  %3$s</string>
+    <!-- For a programme that hasn't started: selecting it plays its channel. -->
+    <string name="guide_later">Not on yet. Opening it plays what this channel is showing now.</string>
 </resources>

@@ -12,30 +12,16 @@ import io.github.gobinathm.portalistv.core.data.ProfileError
 import io.github.gobinathm.portalistv.core.designsystem.component.ChoiceOption
 import io.github.gobinathm.portalistv.core.designsystem.component.SectionHeader
 import io.github.gobinathm.portalistv.core.designsystem.component.SwitchRow
-import io.github.gobinathm.portalistv.core.model.ExternalPlayerKeys
-import io.github.gobinathm.portalistv.core.model.MulticastProtocol
+import io.github.gobinathm.portalistv.core.designsystem.component.ValueRow
 import io.github.gobinathm.portalistv.core.model.PlayerEngine
 import io.github.gobinathm.portalistv.core.model.Secret
 import io.github.gobinathm.portalistv.feature.profiles.R
 
-internal fun LazyListScope.editorSections(editor: EditorController, firstField: FocusRequester, modifier: Modifier) {
-    item(key = "general") { GeneralSection(editor, firstField, modifier) }
-    item(key = "portal") { PortalSection(editor, modifier) }
-    item(key = "proxy") { ProxySection(editor, modifier) }
-    item(key = "device") { DeviceSection(editor, modifier) }
-    item(key = "device-ids") { DeviceIdSection(editor, modifier) }
-    if (editor.draft.firmware.presetId == null) {
-        item(key = "firmware") { FirmwareSection(editor, modifier) }
-    }
-    item(key = "hardware") { HardwareSection(editor, modifier) }
-    item(key = "compatibility") { CompatibilitySection(editor, modifier) }
-    item(key = "playback") { PlaybackSection(editor, modifier) }
-}
-
+/** What every portal needs. The name comes first and takes the first focus. */
 @Composable
-private fun GeneralSection(editor: EditorController, firstField: FocusRequester, modifier: Modifier) {
+internal fun EssentialsSection(editor: EditorController, firstField: FocusRequester, modifier: Modifier) {
+    val portal = editor.draft.portal
     Column(modifier) {
-        SectionHeader(stringResource(R.string.section_general))
         TextRow(
             editor,
             R.string.field_name,
@@ -44,20 +30,10 @@ private fun GeneralSection(editor: EditorController, firstField: FocusRequester,
             modifier = Modifier.focusRequester(firstField),
             error = errorText(editor, ProfileError.NAME_REQUIRED to R.string.error_name_required),
         )
-    }
-}
-
-@Composable
-private fun PortalSection(editor: EditorController, modifier: Modifier) {
-    val portal = editor.draft.portal
-    Column(modifier) {
-        SectionHeader(stringResource(R.string.section_portal))
-        TextRow(
-            editor,
-            R.string.field_portal_url,
-            portal.url.value,
-            { p, v -> p.copy(portal = p.portal.copy(url = Secret(v))) },
-            keyboardType = KeyboardType.Uri,
+        ValueRow(
+            label = stringResource(R.string.field_portal_url),
+            value = portal.url.value.ifEmpty { stringResource(R.string.editor_not_set) },
+            onClick = { editor.editUrl(portal.url.value) },
             error = errorText(
                 editor,
                 ProfileError.URL_REQUIRED to R.string.error_url_required,
@@ -65,6 +41,34 @@ private fun PortalSection(editor: EditorController, modifier: Modifier) {
                 ProfileError.URL_INSECURE to R.string.error_url_insecure,
             ),
         )
+        MacRows(editor)
+        TextRow(editor, R.string.field_login, portal.login?.value, { p, v ->
+            p.copy(portal = p.portal.copy(login = v.orNull()?.let(::Secret)))
+        })
+        TextRow(editor, R.string.field_password, portal.password?.value, { p, v ->
+            p.copy(portal = p.portal.copy(password = v.ifEmpty { null }?.let(::Secret)))
+        }, secret = true)
+    }
+}
+
+/** Everything most people never need to change. */
+internal fun LazyListScope.advancedSections(editor: EditorController, modifier: Modifier) {
+    item(key = "portal") { PortalSection(editor, modifier) }
+    item(key = "proxy") { ProxySection(editor, modifier) }
+    item(key = "device") { DeviceSection(editor, modifier) }
+    item(key = "device-ids") { DeviceIdSection(editor, modifier) }
+    if (editor.draft.firmware.presetId == null) {
+        item(key = "firmware") { FirmwareSection(editor, modifier) }
+    }
+    item(key = "hardware") { HardwareSection(editor, modifier) }
+    item(key = "playback") { PlaybackSection(editor, modifier) }
+}
+
+@Composable
+private fun PortalSection(editor: EditorController, modifier: Modifier) {
+    val portal = editor.draft.portal
+    Column(modifier) {
+        SectionHeader(stringResource(R.string.section_portal))
         SwitchRow(
             stringResource(R.string.field_allow_http),
             portal.allowInsecureHttp,
@@ -82,12 +86,6 @@ private fun PortalSection(editor: EditorController, modifier: Modifier) {
             hint = R.string.field_timezone_hint,
             emptyText = R.string.editor_device_default,
         )
-        TextRow(editor, R.string.field_login, portal.login?.value, { p, v ->
-            p.copy(portal = p.portal.copy(login = v.orNull()?.let(::Secret)))
-        })
-        TextRow(editor, R.string.field_password, portal.password?.value, { p, v ->
-            p.copy(portal = p.portal.copy(password = v.ifEmpty { null }?.let(::Secret)))
-        }, secret = true)
     }
 }
 
@@ -142,24 +140,6 @@ private fun HardwareSection(editor: EditorController, modifier: Modifier) {
 }
 
 @Composable
-private fun CompatibilitySection(editor: EditorController, modifier: Modifier) {
-    val compatibility = editor.draft.compatibility
-    Column(modifier) {
-        SectionHeader(stringResource(R.string.section_compatibility))
-        SwitchRow(
-            stringResource(R.string.field_ministra_mode),
-            compatibility.ministraMode,
-            { on -> editor.update { it.copy(compatibility = it.compatibility.copy(ministraMode = on)) } },
-        )
-        SwitchRow(
-            stringResource(R.string.field_emulator_detection),
-            compatibility.allowEmulatorDetection,
-            { on -> editor.update { it.copy(compatibility = it.compatibility.copy(allowEmulatorDetection = on)) } },
-        )
-    }
-}
-
-@Composable
 private fun PlaybackSection(editor: EditorController, modifier: Modifier) {
     val playback = editor.draft.playback
     Column(modifier) {
@@ -174,43 +154,5 @@ private fun PlaybackSection(editor: EditorController, modifier: Modifier) {
             playback.engine.name,
             { key -> editor.update { it.copy(playback = it.playback.copy(engine = PlayerEngine.valueOf(key))) } },
         )
-        SwitchRow(
-            stringResource(R.string.field_udpxy_enabled),
-            playback.udpxyEnabled,
-            { on -> editor.update { it.copy(playback = it.playback.copy(udpxyEnabled = on)) } },
-        )
-        if (playback.udpxyEnabled) {
-            TextRow(
-                editor,
-                R.string.field_udpxy_url,
-                playback.udpxyUrl,
-                { p, v -> p.copy(playback = p.playback.copy(udpxyUrl = v.orNull())) },
-                keyboardType = KeyboardType.Uri,
-                error = errorText(editor, ProfileError.UDPXY_URL_INVALID to R.string.error_udpxy_url_invalid),
-            )
-            ChoiceRow(
-                editor,
-                R.string.field_udpxy_protocol,
-                listOf(ChoiceOption(DEFAULT_KEY, stringResource(R.string.editor_portal_default))) +
-                    MulticastProtocol.entries.map { ChoiceOption(it.name, it.name) },
-                playback.udpxyProtocol?.name ?: DEFAULT_KEY,
-                { key ->
-                    val protocol = MulticastProtocol.entries.firstOrNull { it.name == key }
-                    editor.update { it.copy(playback = it.playback.copy(udpxyProtocol = protocol)) }
-                },
-            )
-        }
-        if (playback.engine == PlayerEngine.EXTERNAL) ExternalKeyRows(editor)
     }
-}
-
-@Composable
-private fun ExternalKeyRows(editor: EditorController) {
-    val keys = editor.draft.playback.externalPlayerKeys
-    fun setKeys(transform: (ExternalPlayerKeys) -> ExternalPlayerKeys) = editor.update {
-        it.copy(playback = it.playback.copy(externalPlayerKeys = transform(it.playback.externalPlayerKeys)))
-    }
-    SwitchRow(stringResource(R.string.field_external_key_back), keys.back, { on -> setKeys { it.copy(back = on) } })
-    SwitchRow(stringResource(R.string.field_external_key_exit), keys.exit, { on -> setKeys { it.copy(exit = on) } })
-    SwitchRow(stringResource(R.string.field_external_key_ok), keys.ok, { on -> setKeys { it.copy(ok = on) } })
 }

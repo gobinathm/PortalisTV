@@ -63,9 +63,8 @@ class ProfileErrorTest {
     }
 
     @Test
-    fun `checks the udpxy url only when enabled`() {
-        val enabled = valid.copy(playback = Playback(udpxyEnabled = true, udpxyUrl = "nope"))
-        assertThat(enabled.validate()).containsExactly(ProfileError.UDPXY_URL_INVALID)
-        assertThat(enabled.copy(playback = Playback(udpxyEnabled = false, udpxyUrl = "nope")).validate()).isEmpty()
+    fun `a udpxy address never stops a save, as its setting is hidden`() {
+        val restored = valid.copy(playback = Playback(udpxyEnabled = true, udpxyUrl = "nope"))
+        assertThat(restored.validate()).isEmpty()
     }
 }

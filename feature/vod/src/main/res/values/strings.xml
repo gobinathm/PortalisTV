@@ -39,4 +39,15 @@
     <string name="vod_my_list_remove">Remove from My list</string>
     <string name="vod_my_list_button_add">+ My list</string>
     <string name="vod_my_list_button_remove">✓ On My list</string>
+    <!-- %1$s names the episode, e.g. "S1 E3 · Pilot". -->
+    <string name="vod_play_episode">Play %1$s</string>
+    <string name="vod_episodes_failed">The episodes couldn\'t be loaded.</string>
+
+    <string name="search_hint">A channel, a title or an actor\'s name</string>
+    <string name="search_channels">Channels</string>
+    <string name="search_titles">On demand</string>
+    <string name="search_searching">Searching…</string>
+    <string name="search_no_channels">No channels match.</string>
+    <string name="search_no_titles">No titles match.</string>
+    <string name="search_failed">This couldn\'t be searched.</string>
 </resources>

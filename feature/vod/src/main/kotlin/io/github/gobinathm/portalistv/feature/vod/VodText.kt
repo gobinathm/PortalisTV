@@ -1,12 +1,14 @@
 package io.github.gobinathm.portalistv.feature.vod
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 
 @Composable
-internal fun Hint(text: String) = Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun Hint(text: String, modifier: Modifier = Modifier) =
+    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
 
 @Composable
 internal fun Muted(text: String) = Text(

@@ -72,7 +72,7 @@ class StalkerClient(
     suspend fun allChannels(): List<Channel> {
         val js = call("itv", "get_all_channels")
         val data = (js as? JsonObject)?.get("data") ?: js
-        return data.objects().mapNotNull { parseChannel(it, endpoint) }
+        return dropSharedLogos(data.objects().mapNotNull { parseChannel(it, endpoint) })
     }
 
     /**

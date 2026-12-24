@@ -48,6 +48,17 @@ data class VodDetailUiState(
     /** The episode watched last, if any. */
     val lastEpisode: WatchProgress? get() = progress.firstOrNull { it.playback.episodeId != null }
 
+    /**
+     * What Play starts in a series with nothing to carry on: the episode after the last one finished,
+     * or the first of the season shown.
+     */
+    val upNext: Episode?
+        get() {
+            val last = lastEpisode
+            if (last != null && !last.finished) return null
+            return episodes.getOrNull(episodes.indexOfFirst { it.id == last?.playback?.episodeId } + 1)
+        }
+
     fun progressOf(episode: Episode): WatchProgress? = progress.firstOrNull { it.playback.episodeId == episode.id }
 }
 
