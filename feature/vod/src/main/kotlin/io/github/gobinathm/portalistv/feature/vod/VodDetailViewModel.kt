@@ -8,6 +8,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gobinathm.portalistv.core.common.log.Log
 import io.github.gobinathm.portalistv.core.data.ProfileRepository
 import io.github.gobinathm.portalistv.core.data.WatchProgressRepository
+import io.github.gobinathm.portalistv.core.data.WatchedRowsRepository
 import io.github.gobinathm.portalistv.core.data.WatchlistRepository
 import io.github.gobinathm.portalistv.core.data.image.PortalImages
 import io.github.gobinathm.portalistv.core.data.source.ContentSources
@@ -59,9 +60,10 @@ class VodDetailViewModel @Inject constructor(
     private val repository: ProfileRepository,
     private val sources: ContentSources,
     private val images: PortalImages,
-    seen: VodItems,
+    private val seen: VodItems,
     watchProgress: WatchProgressRepository,
     private val watchlist: WatchlistRepository,
+    private val watchedRows: WatchedRowsRepository,
 ) : ViewModel() {
     private val profileId: Long = savedStateHandle[ARG_PROFILE_ID] ?: 0L
     private val itemId: String = savedStateHandle[ARG_ITEM_ID] ?: ""
@@ -98,6 +100,12 @@ class VodDetailViewModel @Inject constructor(
         viewModelScope.launch {
             if (_state.value.onMyList) watchlist.remove(profileId, item.id) else watchlist.add(profileId, item)
         }
+    }
+
+    /** Something of this title starts playing: its language moves up on the On Demand page. */
+    fun onPlay() {
+        val rowId = seen.rowIdOf(itemId) ?: return
+        viewModelScope.launch { watchedRows.record(profileId, rowId) }
     }
 
     fun selectSeason(season: Season) {

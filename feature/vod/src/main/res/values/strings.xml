@@ -5,6 +5,19 @@
         <item quantity="one">%1$d title</item>
         <item quantity="other">%1$d titles</item>
     </plurals>
+    <string name="vod_all_categories">All categories</string>
+    <string name="vod_continue">Continue watching</string>
+    <string name="vod_continue_remove">Remove from Continue watching</string>
+    <string name="vod_recent">Recently added</string>
+    <!-- The last card of a row, and what opens everything the row stands for. -->
+    <string name="vod_see_all">See all</string>
+    <!-- Every category of the language shown. -->
+    <string name="vod_group_all">All</string>
+    <!-- Marks a series among movies. -->
+    <string name="vod_series">Series</string>
+    <!-- %1$s is what the user searched for. -->
+    <string name="vod_results">Results for “%1$s”</string>
+    <string name="vod_none">There are no titles to show here.</string>
     <string name="vod_loading">Loading…</string>
     <string name="vod_empty">Nothing in this category.</string>
     <string name="vod_failed">This couldn\'t be loaded.</string>

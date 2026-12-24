@@ -15,6 +15,7 @@ import io.github.gobinathm.portalistv.core.data.source.ContentSources
 import io.github.gobinathm.portalistv.core.datastore.SettingsRepository
 import io.github.gobinathm.portalistv.core.model.ALL_CATEGORIES
 import io.github.gobinathm.portalistv.core.model.ContentSource
+import io.github.gobinathm.portalistv.core.model.GroupChild
 import io.github.gobinathm.portalistv.core.model.MY_LIST_CATEGORY
 import io.github.gobinathm.portalistv.core.model.VodCategory
 import io.github.gobinathm.portalistv.core.model.VodFilter
@@ -28,6 +29,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import java.io.IOException
 import javax.inject.Inject
 
@@ -40,6 +43,12 @@ data class VodBrowseUiState(
     val filter: VodFilter = VodFilter(),
     /** The years the selected category can be filtered by; empty when the portal lists none. */
     val years: List<VodYear> = emptyList(),
+    /** The language shown on its own, with [members] to narrow it by; null when browsing every category. */
+    val groupTitle: String? = null,
+    /** The categories of [groupTitle], named without the language. */
+    val members: List<GroupChild<VodCategory>> = emptyList(),
+    /** The rail of categories shows; a single language or a search uses the full width instead. */
+    val showRail: Boolean = true,
     val loadingCategories: Boolean = true,
     val loadingItems: Boolean = false,
     /** The last portal request failed; [VodBrowseViewModel.retry] repeats it. */
@@ -73,9 +82,18 @@ class VodBrowseViewModel @Inject constructor(
     private val watchlist: WatchlistRepository,
 ) : ViewModel() {
     private val profileId: Long = savedStateHandle[ARG_PROFILE_ID] ?: 0L
-    private val initialCategoryId: String = savedStateHandle[ARG_CATEGORY_ID] ?: ALL_CATEGORIES
+    private val groupKey: String? = savedStateHandle[ARG_GROUP_KEY]
+    private val initialSearch: String = savedStateHandle[ARG_SEARCH] ?: ""
+    private val initialCategoryId: String =
+        if (groupKey != null) WHOLE_GROUP else savedStateHandle[ARG_CATEGORY_ID] ?: ALL_CATEGORIES
 
-    private val _state = MutableStateFlow(VodBrowseUiState(selectedCategoryId = initialCategoryId))
+    private val _state = MutableStateFlow(
+        VodBrowseUiState(
+            selectedCategoryId = initialCategoryId,
+            filter = VodFilter(search = initialSearch),
+            showRail = groupKey == null && initialSearch.isEmpty(),
+        ),
+    )
     val state: StateFlow<VodBrowseUiState> = _state.asStateFlow()
 
     private val _imageLoader = MutableStateFlow<ImageLoader?>(null)
@@ -88,6 +106,10 @@ class VodBrowseViewModel @Inject constructor(
     private var itemsJob: Job? = null
     private var yearsJob: Job? = null
     private var myList: List<VodItem> = emptyList()
+
+    /** The whole language's pages, started over with every filter. */
+    private var groupPages: MergedPages? = null
+    private val requests = Semaphore(MAX_REQUESTS)
 
     init {
         loadCategories()
@@ -166,13 +188,14 @@ class VodBrowseViewModel @Inject constructor(
         _state.update { it.copy(selectedCategoryId = categoryId, years = emptyList()) }
         // Year ids are per category, so a year picked in another one no longer applies.
         reload(_state.value.filter.copy(yearId = null))
-        if (categoryId != MY_LIST_CATEGORY) loadYears(categoryId)
+        if (categoryId != MY_LIST_CATEGORY && categoryId != WHOLE_GROUP) loadYears(categoryId)
     }
 
     /** Starts the selected category over with [filter]. */
     private fun reload(filter: VodFilter) {
         itemsJob?.cancel()
         itemsJob = null
+        groupPages = null
         _state.update { it.copy(filter = filter, pages = PagedItems(it.selectedCategoryId), loadingItems = false) }
         if (_state.value.showingMyList) showMyList() else loadMore()
     }
@@ -223,8 +246,20 @@ class VodBrowseViewModel @Inject constructor(
                 val all = categories.firstOrNull { it.id == ALL_CATEGORIES } ?: VodCategory(ALL_CATEGORIES, "", false)
                 val myListEntry = VodCategory(MY_LIST_CATEGORY, "", adult = false)
                 val list = listOf(myListEntry, all) + categories.filter { it.id != ALL_CATEGORIES }
-                val selected = initialCategoryId.takeIf { id -> list.any { it.id == id } } ?: ALL_CATEGORIES
-                _state.update { it.copy(categories = list, loadingCategories = false) }
+                val members = groupKey?.let { groupMembers(list, it) }.orEmpty()
+                val selected = initialCategoryId
+                    .takeIf { id -> list.any { it.id == id } || (id == WHOLE_GROUP && members.isNotEmpty()) }
+                    ?: ALL_CATEGORIES
+                _state.update {
+                    it.copy(
+                        categories = list,
+                        members = members,
+                        groupTitle = groupKey?.takeIf { members.isNotEmpty() }?.let { key -> groupTitle(list, key) },
+                        // A language the portal no longer has: every category instead.
+                        showRail = it.showRail || (groupKey != null && members.isEmpty()),
+                        loadingCategories = false,
+                    )
+                }
                 selectCategory(selected)
             } catch (e: CancellationException) {
                 throw e
@@ -246,13 +281,15 @@ class VodBrowseViewModel @Inject constructor(
                 // The first page shows at once. Later ones come a few at a time and reach the grid in
                 // one update: every update lays the screen out again, which stutters scrolling on a TV.
                 // A page can be all adult items, so keep going until something new shows or the list ends.
-                val batch = if (start.loadedPages == 0) 1 else PAGES_PER_LOAD
+                // A page of a whole language is already one page of each of its categories.
+                val batch = if (start.loadedPages == 0 || start.categoryId == WHOLE_GROUP) 1 else PAGES_PER_LOAD
+                val rowId = rowOf(start.categoryId)
                 var pages = start
                 var fetched = 0
                 do {
-                    val result = contentSource.vodItems(pages.categoryId, pages.nextPage, filter)
+                    val result = loadPage(contentSource, pages, filter)
                     val items = result.items.filter { showAdult || !it.adult }
-                    seen.remember(items)
+                    seen.remember(items, rowId)
                     pages = pages.append(pages.nextPage, items, result.pageCount, result.totalItems) { it.id }
                     fetched++
                 } while (!pages.complete && (fetched < batch || pages.items.size == start.items.size))
@@ -266,7 +303,32 @@ class VodBrowseViewModel @Inject constructor(
         }
     }
 
+    private suspend fun loadPage(from: ContentSource, pages: PagedItems<VodItem>, filter: VodFilter) =
+        if (pages.categoryId == WHOLE_GROUP) {
+            val merged = groupPages ?: MergedPages(openMembers()) { categoryId, page ->
+                requests.withPermit { from.vodItems(categoryId, page, filter) }
+            }.also { groupPages = it }
+            merged.load(pages.nextPage)
+        } else {
+            from.vodItems(pages.categoryId, pages.nextPage, filter)
+        }
+
+    /** A whole language leaves its adult categories out; those open on their own, with the PIN. */
+    private fun openMembers(): List<String> = _state.value.members.map { it.item }.filter { !it.adult }.map { it.id }
+
+    /** The On Demand row the titles of [categoryId] belong to, if any. */
+    private fun rowOf(categoryId: String): String? {
+        val inRow = if (categoryId == WHOLE_GROUP) openMembers().firstOrNull() else categoryId
+        return inRow?.let { rowIdOf(_state.value.categories, it) }
+    }
+
     companion object {
+        const val ARG_GROUP_KEY = "groupKey"
+        const val ARG_SEARCH = "search"
+
+        /** Selects every category of the language shown; not a portal category id. */
+        const val WHOLE_GROUP = "portalis:group"
+        private const val MAX_REQUESTS = 3
         const val ARG_PROFILE_ID = "profileId"
         const val ARG_CATEGORY_ID = "categoryId"
         private const val TAG = "Vod"

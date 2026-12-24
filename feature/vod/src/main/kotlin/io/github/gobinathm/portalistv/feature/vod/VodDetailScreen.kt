@@ -69,7 +69,11 @@ fun VodDetailScreen(
                 modifier = Modifier.align(Alignment.Center).padding(Spacing.screenHorizontal),
             )
         } else {
-            val actions = DetailActions(onPlay, viewModel::selectSeason, viewModel::retry, viewModel::toggleMyList)
+            val play = { request: VodPlayRequest ->
+                viewModel.onPlay()
+                onPlay(request)
+            }
+            val actions = DetailActions(play, viewModel::selectSeason, viewModel::retry, viewModel::toggleMyList)
             DetailContent(item, state, imageLoader, actions)
         }
     }
