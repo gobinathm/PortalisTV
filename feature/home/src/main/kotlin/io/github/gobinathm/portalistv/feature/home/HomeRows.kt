@@ -155,7 +155,9 @@ internal fun VodCategoriesRow(
             label = label,
             mark = if (node is CategoryNode.Group) markForName(node.title) else first.mark(),
             kind = TileKind.ON_DEMAND,
-            onClick = { actions.onOpenVodCategory(first) },
+            onClick = {
+                if (node is CategoryNode.Group) actions.onOpenVodGroup(node.key) else actions.onOpenVodCategory(first)
+            },
             modifier = if (index == 0 && focus != null) Modifier.focusRequester(focus) else Modifier,
         )
     }

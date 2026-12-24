@@ -95,6 +95,8 @@ fun CategoryRail(
     onToggleGroup: (groupKey: String) -> Unit = {},
     /** Selecting by resting on an entry; may decline, e.g. for a locked category. */
     onFocusSelect: (String) -> Unit = onSelect,
+    /** The selected entry takes focus when the rail appears; false when something else on screen does. */
+    takeFocus: Boolean = true,
 ) {
     val selectedFocus = remember { FocusRequester() }
     var focused by remember { mutableStateOf<String?>(null) }
@@ -141,6 +143,6 @@ fun CategoryRail(
         // take focus and select itself.
         listState.scrollToItem(index)
         withFrameNanos { }
-        runCatching { selectedFocus.requestFocus() }
+        if (takeFocus) runCatching { selectedFocus.requestFocus() }
     }
 }

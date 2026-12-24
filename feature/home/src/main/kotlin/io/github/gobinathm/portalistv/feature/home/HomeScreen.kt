@@ -64,6 +64,8 @@ class HomeActions(
     /** A movie or episode from Continue Watching: play it from where it stopped. */
     val onResume: (WatchProgress) -> Unit,
     val onOpenVodCategory: (VodCategory) -> Unit,
+    /** A whole language or theme of on-demand categories, by its group key. */
+    val onOpenVodGroup: (groupKey: String) -> Unit,
     val onSwitchProfile: () -> Unit,
     val onSettings: () -> Unit,
 )
@@ -328,7 +330,7 @@ private fun HomePreview() {
                 homeFavorites = listOf(LiveChannel("1", "Test Pattern", 1, null, "1", adult = false, playbackRef = "")),
             ),
             imageLoader = null,
-            actions = HomeActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}),
+            actions = HomeActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}),
             onRetry = {},
             onCategoryFocused = {},
             onFavoriteAction = { _, _ -> },

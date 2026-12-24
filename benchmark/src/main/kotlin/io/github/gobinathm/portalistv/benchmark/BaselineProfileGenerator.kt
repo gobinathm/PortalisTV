@@ -26,7 +26,7 @@ class BaselineProfileGenerator {
         val journeys = BenchmarkJourneys(this, portalUrl)
         journeys.open(card = "All channels", rowCards = LIVE_ROW, waitFor = "Filler")
         journeys.scroll()
-        journeys.open(card = "Everything", rowCards = ON_DEMAND_ROW, waitFor = "Filler movie")
+        journeys.open(card = "Filler movies", rowCards = ON_DEMAND_ROW, waitFor = "Filler movie ")
         journeys.scroll()
     }
 }

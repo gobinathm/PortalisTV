@@ -7,6 +7,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import io.github.gobinathm.portalistv.core.database.entity.WatchedRowEntity
 import io.github.gobinathm.portalistv.core.database.entity.toEntity
 import io.github.gobinathm.portalistv.core.database.entity.toFavoriteEntity
 import io.github.gobinathm.portalistv.core.database.entity.toModel
@@ -134,6 +135,25 @@ class EncryptedDatabaseTest {
 
             dao.deleteItem(profileId, "502")
             assertThat(dao.observeItem(profileId, "502").first()).isEmpty()
+        }
+    }
+
+    @Test
+    fun keepsRowsWatchedPerProfileMostRecentFirst() = runTest {
+        open(key).useDb { db ->
+            val profileId = db.profileDao().insert(TestProfiles.minimal().toEntity())
+            val otherId = db.profileDao().insert(TestProfiles.full().toEntity())
+            val dao = db.watchedRowDao()
+            dao.upsert(WatchedRowEntity(profileId, "group:TAMIL", watchedAtMillis = 10))
+            dao.upsert(WatchedRowEntity(profileId, "cat:3", watchedAtMillis = 20))
+            dao.upsert(WatchedRowEntity(otherId, "group:HINDI", watchedAtMillis = 30))
+            dao.upsert(WatchedRowEntity(profileId, "group:TAMIL", watchedAtMillis = 40))
+
+            assertThat(dao.recent(profileId, limit = 5)).containsExactly("group:TAMIL", "cat:3").inOrder()
+            assertThat(dao.recent(profileId, limit = 1)).containsExactly("group:TAMIL")
+
+            db.profileDao().delete(profileId)
+            assertThat(dao.recent(profileId, limit = 5)).isEmpty()
         }
     }
 

@@ -54,6 +54,7 @@ Foundation first: no user-facing feature is built until security, storage, CI an
 ## v1.1
 - [ ] Meet the 16 ms [scrolling budget](ARCHITECTURE.md#performance-budget) everywhere (M4). Left: rows that appear in one frame spend most of it laying out text and drawing images, in the grid and the guide
 - [ ] Release build on Linux and Windows (CI job `install-guide`, needs a first run)
+- [x] On Demand opens on rows: Continue watching, Recently added, and one per language, with the focused title's details; See all opens a whole language
 - [ ] Catch-up and timeshift: play past programmes from the guide on portals that keep an archive
 - [ ] Programme reminders
 

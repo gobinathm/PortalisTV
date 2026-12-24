@@ -7,11 +7,13 @@ import io.github.gobinathm.portalistv.core.database.dao.FavoriteChannelDao
 import io.github.gobinathm.portalistv.core.database.dao.ProfileDao
 import io.github.gobinathm.portalistv.core.database.dao.RecentChannelDao
 import io.github.gobinathm.portalistv.core.database.dao.WatchProgressDao
+import io.github.gobinathm.portalistv.core.database.dao.WatchedRowDao
 import io.github.gobinathm.portalistv.core.database.dao.WatchlistDao
 import io.github.gobinathm.portalistv.core.database.entity.FavoriteChannelEntity
 import io.github.gobinathm.portalistv.core.database.entity.ProfileEntity
 import io.github.gobinathm.portalistv.core.database.entity.RecentChannelEntity
 import io.github.gobinathm.portalistv.core.database.entity.WatchProgressEntity
+import io.github.gobinathm.portalistv.core.database.entity.WatchedRowEntity
 import io.github.gobinathm.portalistv.core.database.entity.WatchlistEntity
 
 /**
@@ -22,7 +24,8 @@ import io.github.gobinathm.portalistv.core.database.entity.WatchlistEntity
  * database holds the user's profiles.
  *
  * Versions: 1 profiles; 2 favorite channels; 3 watch progress; 4 favorites shown on Home;
- * 5 recently watched channels; 6 My list.
+ * 5 recently watched channels; 6 My list;
+ * 7 On Demand rows watched from.
  */
 @Database(
     entities = [
@@ -31,8 +34,9 @@ import io.github.gobinathm.portalistv.core.database.entity.WatchlistEntity
         WatchProgressEntity::class,
         RecentChannelEntity::class,
         WatchlistEntity::class,
+        WatchedRowEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -40,6 +44,7 @@ import io.github.gobinathm.portalistv.core.database.entity.WatchlistEntity
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5),
         AutoMigration(from = 5, to = 6),
+        AutoMigration(from = 6, to = 7),
     ],
 )
 abstract class PortalisDatabase : RoomDatabase() {
@@ -52,6 +57,8 @@ abstract class PortalisDatabase : RoomDatabase() {
     abstract fun recentChannelDao(): RecentChannelDao
 
     abstract fun watchlistDao(): WatchlistDao
+
+    abstract fun watchedRowDao(): WatchedRowDao
 
     companion object {
         const val FILE_NAME = "portalis.db"

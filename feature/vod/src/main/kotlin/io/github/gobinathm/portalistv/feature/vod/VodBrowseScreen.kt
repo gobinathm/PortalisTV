@@ -10,17 +10,21 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -34,12 +38,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Button
+import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.FilterChip
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import coil3.ImageLoader
 import io.github.gobinathm.portalistv.core.data.PinResult
-import io.github.gobinathm.portalistv.core.designsystem.component.ActionDialog
 import io.github.gobinathm.portalistv.core.designsystem.component.CategoryRail
 import io.github.gobinathm.portalistv.core.designsystem.component.ChoiceDialog
 import io.github.gobinathm.portalistv.core.designsystem.component.ChoiceOption
@@ -63,6 +68,9 @@ import io.github.gobinathm.portalistv.core.model.groupCategories
 import io.github.gobinathm.portalistv.core.designsystem.R as DesignR
 
 private val RailWidth = 260.dp
+
+/** Lines posters up with the screen margin when there is no rail; the grid adds its own padding. */
+private val GridStart = Spacing.screenHorizontal - Spacing.m
 private val GridPoster = DpSize(132.dp, 198.dp)
 
 /** Movies and series: a category rail and a poster grid. [onOpen] shows an item's details. */
@@ -116,36 +124,28 @@ private fun VodBrowseContent(
 ) {
     // Hold OK on a poster offers to add it to My list or take it off.
     var menuFor by remember { mutableStateOf<VodItem?>(null) }
+    // The title opened last, so coming back from its page returns to its poster.
+    var openedId by rememberSaveable { mutableStateOf<String?>(null) }
+    // Without a rail the posters take the first focus; with one, only when coming back to a poster.
+    val posterFocus = remember { PosterFocus(openedId, pending = openedId != null || !state.showRail) }
     Row(
         modifier = modifier
             .fillMaxSize()
             .backdrop(MaterialTheme.colorScheme)
             .padding(vertical = Spacing.screenVertical),
     ) {
-        // My list and Everything stay on top; the portal's categories are grouped by their first word.
-        val nodes = remember(state.categories) {
-            val (all, portal) = state.categories.partition { it.id == ALL_CATEGORIES || it.id == MY_LIST_CATEGORY }
-            all.map { CategoryNode.Single(it) } + groupCategories(portal) { it.title }
+        if (state.showRail) {
+            Rail(state, onSelectCategory, onFocusCategory, takeFocus = !posterFocus.pending)
         }
-        var expanded by remember(nodes) { mutableStateOf(groupOf(nodes, state.selectedCategoryId) { it.id }) }
-        val everything = stringResource(R.string.vod_all)
-        val myList = stringResource(R.string.vod_my_list)
-        val label = remember(everything, myList) { labelsWith(everything, myList) }
-        // Kept across page loads, which update the screen often; a new list would redraw the whole rail.
-        val entries = remember(nodes, expanded, label) { railEntries(nodes, expanded, { it.id }, label, { it.mark() }) }
-        CategoryRail(
-            entries = entries,
-            selectedId = state.selectedCategoryId,
-            onSelect = onSelectCategory,
-            modifier = Modifier.width(RailWidth).fillMaxHeight(),
-            onToggleGroup = { key -> expanded = if (expanded == key) null else key },
-            onFocusSelect = onFocusCategory,
-        )
         Column(
-            Modifier.weight(1f).fillMaxHeight().padding(end = Spacing.screenHorizontal),
+            Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .padding(start = if (state.showRail) 0.dp else GridStart, end = Spacing.screenHorizontal),
             verticalArrangement = Arrangement.spacedBy(Spacing.m),
         ) {
             GridHeader(state, filterActions)
+            if (state.members.isNotEmpty()) MemberChips(state, onSelectCategory)
             val message = state.message()
             if (message != null && state.items.isEmpty()) {
                 Column(
@@ -161,12 +161,73 @@ private fun VodBrowseContent(
                     }
                 }
             } else {
-                PosterGrid(state, imageLoader, onScrolledTo, onOpen) { menuFor = it }
+                val open = { item: VodItem ->
+                    openedId = item.id
+                    onOpen(item)
+                }
+                PosterGrid(state, imageLoader, posterFocus, onScrolledTo, open) { menuFor = it }
             }
         }
     }
     menuFor?.let { item ->
         MyListMenu(item, onList = item.id in state.myListIds, onToggleMyList) { menuFor = null }
+    }
+}
+
+/** The poster that takes focus when the grid appears: [itemId], or the first; [pending] until it has. */
+private class PosterFocus(val itemId: String?, var pending: Boolean) {
+    val requester = FocusRequester()
+}
+
+@Composable
+private fun Rail(
+    state: VodBrowseUiState,
+    onSelect: (String) -> Unit,
+    onFocusCategory: (String) -> Unit,
+    takeFocus: Boolean,
+) {
+    // My list and Everything stay on top; the portal's categories are grouped by their first word.
+    val nodes = remember(state.categories) {
+        val (all, portal) = state.categories.partition { it.id == ALL_CATEGORIES || it.id == MY_LIST_CATEGORY }
+        all.map { CategoryNode.Single(it) } + groupCategories(portal) { it.title }
+    }
+    var expanded by remember(nodes) { mutableStateOf(groupOf(nodes, state.selectedCategoryId) { it.id }) }
+    val everything = stringResource(R.string.vod_all)
+    val myList = stringResource(R.string.vod_my_list)
+    val label = remember(everything, myList) { labelsWith(everything, myList) }
+    // Kept across page loads, which update the screen often; a new list would redraw the whole rail.
+    val entries = remember(nodes, expanded, label) { railEntries(nodes, expanded, { it.id }, label, { it.mark() }) }
+    CategoryRail(
+        entries = entries,
+        selectedId = state.selectedCategoryId,
+        onSelect = onSelect,
+        modifier = Modifier.width(RailWidth).fillMaxHeight(),
+        onToggleGroup = { key -> expanded = if (expanded == key) null else key },
+        onFocusSelect = onFocusCategory,
+        takeFocus = remember { takeFocus },
+    )
+}
+
+/** The categories of the language shown, to narrow it by; All is every one of them. */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun MemberChips(state: VodBrowseUiState, onSelect: (String) -> Unit) {
+    val all = stringResource(R.string.vod_group_all)
+    val chips = remember(state.members, all) {
+        listOf(VodBrowseViewModel.WHOLE_GROUP to all) + state.members.map { it.item.id to it.label }
+    }
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = Spacing.m),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+    ) {
+        items(chips, key = { it.first }) { (id, label) ->
+            val select = { onSelect(id) }
+            FilterChip(
+                selected = id == state.selectedCategoryId,
+                onClick = select,
+                modifier = Modifier.tapToClick(select),
+            ) { Text(label) }
+        }
     }
 }
 
@@ -182,25 +243,6 @@ private fun VodBrowseUiState.message(): Int? = when {
     else -> null
 }
 
-/** The hold-OK menu of a poster: add it to My list, or take it off. */
-@Composable
-private fun MyListMenu(item: VodItem, onList: Boolean, onToggle: (VodItem) -> Unit, onClose: () -> Unit) {
-    ActionDialog(
-        title = item.title,
-        actions = listOf(
-            ChoiceOption(
-                MY_LIST_ACTION,
-                stringResource(if (onList) R.string.vod_my_list_remove else R.string.vod_my_list_add),
-            ),
-        ),
-        onSelect = {
-            onToggle(item)
-            onClose()
-        },
-        onDismiss = onClose,
-    )
-}
-
 /** What the header's search and year buttons do. */
 private class FilterActions(val onSearch: (String) -> Unit, val onSelectYear: (String?) -> Unit)
 
@@ -213,7 +255,11 @@ private fun GridHeader(state: VodBrowseUiState, actions: FilterActions) {
         horizontalArrangement = Arrangement.spacedBy(Spacing.l),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(category?.label().orEmpty(), style = MaterialTheme.typography.headlineMedium)
+            val searched = state.filter.search.takeIf { !state.showRail && state.groupTitle == null && it.isNotEmpty() }
+            val title = searched?.let { stringResource(R.string.vod_results, it) }
+                ?: state.groupTitle
+                ?: category?.label().orEmpty()
+            Text(title, style = MaterialTheme.typography.headlineMedium)
             if (state.pages.totalItems > 0) {
                 Text(
                     pluralStringResource(R.plurals.vod_item_count, state.pages.totalItems, state.pages.totalItems),
@@ -293,12 +339,15 @@ private const val ANY_YEAR = "portalis:any-year"
 private fun PosterGrid(
     state: VodBrowseUiState,
     imageLoader: ImageLoader?,
+    posterFocus: PosterFocus,
     onScrolledTo: (Int) -> Unit,
     onOpen: (VodItem) -> Unit,
     onLongClick: (VodItem) -> Unit,
 ) {
-    // A new grid per category, so each starts at the top.
-    val gridState = remember(state.selectedCategoryId) { LazyGridState() }
+    // A new grid per category, so each starts at the top; the same one, where it was, after a title's page.
+    val gridState = rememberSaveable(state.selectedCategoryId, saver = LazyGridState.Saver) { LazyGridState() }
+    val series = stringResource(R.string.vod_series)
+    val focusId = posterFocus.itemId ?: state.items.firstOrNull()?.id
     LazyVerticalGrid(
         columns = GridCells.Adaptive(GridPoster.width),
         state = gridState,
@@ -314,31 +363,21 @@ private fun PosterGrid(
                 imageLoader = imageLoader,
                 onClick = { onOpen(item) },
                 onLongClick = { onLongClick(item) },
+                modifier = if (item.id == focusId) Modifier.focusRequester(posterFocus.requester) else Modifier,
                 size = GridPoster,
-                subtitle = item.year,
+                subtitle = item.posterSubtitle(series),
             )
         }
+    }
+    LaunchedEffect(Unit) {
+        if (!posterFocus.pending) return@LaunchedEffect
+        posterFocus.pending = false
+        withFrameNanos { }
+        runCatching { posterFocus.requester.requestFocus() }
     }
     LaunchedEffect(gridState) {
         snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }.collect(onScrolledTo)
     }
-}
-
-private const val MY_LIST_ACTION = "my-list"
-
-private fun labelsWith(everything: String, myList: String): (VodCategory) -> String = { category ->
-    when (category.id) {
-        ALL_CATEGORIES -> everything
-        MY_LIST_CATEGORY -> myList
-        else -> category.title
-    }
-}
-
-@Composable
-private fun VodCategory.label(): String = when (id) {
-    ALL_CATEGORIES -> stringResource(R.string.vod_all)
-    MY_LIST_CATEGORY -> stringResource(R.string.vod_my_list)
-    else -> title
 }
 
 @Preview(device = "id:tv_1080p")
