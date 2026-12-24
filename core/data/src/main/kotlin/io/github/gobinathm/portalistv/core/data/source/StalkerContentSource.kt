@@ -42,13 +42,21 @@ internal class StalkerContentSource(
     override val playbackUserAgent: String?,
     private val logos: BundledLogos,
 ) : ContentSource {
+    // Home, Live TV and On Demand each start from these.
+    private val liveCategories = KeptList {
+        client.genres().map { LiveCategory(id = it.id, title = it.title, adult = it.censored) }
+    }
+    private val vodCategories = KeptList {
+        client.vodCategories(VodSection.MOVIES).map { VodCategory(it.id, it.title, it.censored) }
+    }
+
     override suspend fun connect(): SourceAccount = mapErrors {
+        liveCategories.forget()
+        vodCategories.forget()
         client.connect().let { SourceAccount(displayName = it.name, message = it.message) }
     }
 
-    override suspend fun liveCategories(): List<LiveCategory> = mapErrors {
-        client.genres().map { LiveCategory(id = it.id, title = it.title, adult = it.censored) }
-    }
+    override suspend fun liveCategories(): List<LiveCategory> = mapErrors { liveCategories.get() }
 
     override suspend fun liveChannels(categoryId: String, page: Int): PagedResult<LiveChannel> = mapErrors {
         val result = client.channels(categoryId, page)
@@ -90,9 +98,7 @@ internal class StalkerContentSource(
 
     override suspend fun streamUrl(channel: LiveChannel): String = mapErrors { client.createLink(channel.playbackRef) }
 
-    override suspend fun vodCategories(): List<VodCategory> = mapErrors {
-        client.vodCategories(VodSection.MOVIES).map { VodCategory(it.id, it.title, it.censored) }
-    }
+    override suspend fun vodCategories(): List<VodCategory> = mapErrors { vodCategories.get() }
 
     override suspend fun vodItems(categoryId: String, page: Int, filter: VodFilter): PagedResult<VodItem> = mapErrors {
         val search = filter.search.trim().takeIf { it.isNotEmpty() }
