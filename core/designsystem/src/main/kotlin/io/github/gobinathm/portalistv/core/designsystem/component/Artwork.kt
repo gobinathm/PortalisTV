@@ -33,9 +33,9 @@ fun artworkBrush(seed: String): Brush {
 private fun artworkBrush(light: Color, dark: Color): Brush =
     Brush.linearGradient(listOf(light, dark), start = Offset.Zero, end = Offset.Infinite)
 
-/** The gradient behind [language]'s tiles: its picture's colours, or one picked from its name. */
+/** The gradient behind [language]'s tiles: its picture's colours. */
 fun artworkBrush(language: Language): Brush =
-    language.art?.let { artworkBrush(it.light, it.dark) } ?: artworkBrush(language.native)
+    artworkBrush(language.art.light, language.art.dark)
 
 /** Paints the artwork gradient for [seed] behind the content. */
 fun Modifier.artwork(seed: String): Modifier = background(artworkBrush(seed))

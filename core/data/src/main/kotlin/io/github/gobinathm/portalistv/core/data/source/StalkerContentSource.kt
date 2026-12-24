@@ -25,11 +25,14 @@ import io.github.gobinathm.portalistv.core.stalker.ProtocolException
 import io.github.gobinathm.portalistv.core.stalker.StalkerClient
 import io.github.gobinathm.portalistv.core.stalker.StalkerException
 import io.github.gobinathm.portalistv.core.stalker.VodSection
+import io.github.gobinathm.portalistv.core.stalker.catchupLink
+import io.github.gobinathm.portalistv.core.stalker.dayGuide
 import io.github.gobinathm.portalistv.core.stalker.seriesContents
 import io.github.gobinathm.portalistv.core.stalker.vodCategories
 import io.github.gobinathm.portalistv.core.stalker.vodLink
 import io.github.gobinathm.portalistv.core.stalker.vodPage
 import io.github.gobinathm.portalistv.core.stalker.vodYears
+import java.time.LocalDate
 import io.github.gobinathm.portalistv.core.stalker.VodItem as PortalVodItem
 
 /** [ContentSource] for Stalker/Ministra portals. Channels without a logo get one from [logos] if it has one. */
@@ -63,6 +66,27 @@ internal class StalkerContentSource(
             Programme(it.title, it.description, it.startSeconds * MILLIS, it.stopSeconds * MILLIS)
         }
     }
+
+    override suspend fun pastProgrammes(channel: LiveChannel, date: LocalDate): List<Programme> = mapErrors {
+        val now = System.currentTimeMillis()
+        val found = mutableListOf<Programme>()
+        var page = 1
+        do {
+            // A day comes a few hours at a time; today's later pages are still to come, so they're not asked for.
+            val result = client.dayGuide(channel.id, date.toString(), page)
+            result.items.mapTo(found) {
+                val end = it.stopSeconds * MILLIS
+                val ref = it.id.takeIf { _ -> it.archived && end <= now }
+                Programme(it.title, it.description, it.startSeconds * MILLIS, end, ref)
+            }
+            page++
+        } while (result.items.isNotEmpty() && page <= result.pageCount.coerceAtMost(MAX_PAGES) &&
+            found.last().endMillis < now
+        )
+        found.filter { it.startMillis < now }
+    }
+
+    override suspend fun catchupUrl(catchupRef: String): String = mapErrors { client.catchupLink(catchupRef) }
 
     override suspend fun streamUrl(channel: LiveChannel): String = mapErrors { client.createLink(channel.playbackRef) }
 
@@ -146,6 +170,7 @@ internal class StalkerContentSource(
         categoryId = genreId,
         adult = censored,
         playbackRef = cmd,
+        catchupHours = archiveHours,
     )
 }
 

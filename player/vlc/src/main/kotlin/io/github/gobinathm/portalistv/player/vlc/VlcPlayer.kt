@@ -1,6 +1,7 @@
 package io.github.gobinathm.portalistv.player.vlc
 
 import android.content.Context
+import android.os.SystemClock
 import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -47,6 +48,11 @@ internal class VlcPlayer(
     private var videoLayout: VLCVideoLayout? = null
     private val control = Executors.newSingleThreadExecutor { Thread(it, "Portalis-VLC") }
 
+    private var source: MediaSource? = null
+
+    /** A skip in a recording that hasn't been seen to land yet; see [SeekGoal]. */
+    private var goal: SeekGoal? = null
+
     private val _state = MutableStateFlow(PlaybackState(aspect = settings.defaultAspect))
     override val state: StateFlow<PlaybackState> = _state.asStateFlow()
 
@@ -74,6 +80,13 @@ internal class VlcPlayer(
 
     override fun play(media: MediaSource) {
         _state.value = PlaybackState(status = Status.OPENING, aspect = _state.value.aspect)
+        source = media
+        // Recordings ignore the start time option, so they skip there once open.
+        goal = media.startMs.takeIf { it > 0 && media.isRecording }?.let { SeekGoal(it, 0, now()).again(0, now()) }
+        open(media)
+    }
+
+    private fun open(media: MediaSource) {
         control.execute {
             val vlcMedia = Media(libVlc, media.url.toUri()).apply {
                 setHWDecoderEnabled(
@@ -98,8 +111,44 @@ internal class VlcPlayer(
     override fun resume() = control.execute { mediaPlayer.play() }
 
     override fun seekTo(positionMs: Long) {
-        if (_state.value.seekable) control.execute { mediaPlayer.setTime(positionMs.coerceAtLeast(0), FAST_SEEK) }
+        if (!_state.value.seekable) return
+        val target = positionMs.coerceAtLeast(0)
+        if (source?.isRecording == true) goal = SeekGoal(target, _state.value.positionMs, now())
+        setTime(target)
     }
+
+    private fun setTime(positionMs: Long) = control.execute { mediaPlayer.setTime(positionMs, FAST_SEEK) }
+
+    /** The position moved. While a skip is on its way the target stays on screen instead. */
+    private fun onTime(positionMs: Long) {
+        val skip = goal
+        when (skip?.check(positionMs, now())) {
+            SeekGoal.Outcome.WAIT -> return
+            SeekGoal.Outcome.REOPEN -> source?.let {
+                goal = skip.again(0, now())
+                _state.update { state -> state.copy(status = Status.BUFFERING, positionMs = skip.targetMs) }
+                open(it)
+            }
+            SeekGoal.Outcome.RETRY -> {
+                goal = skip.again(positionMs, now())
+                setTime(skip.targetMs)
+            }
+            SeekGoal.Outcome.LANDED, SeekGoal.Outcome.GIVE_UP, null -> {
+                goal = null
+                _state.update { it.copy(positionMs = positionMs) }
+            }
+        }
+    }
+
+    /** The length is known as soon as a recording's segment list is in: the moment it takes a seek. */
+    private fun onLength(durationMs: Long) {
+        _state.update { it.copy(durationMs = durationMs) }
+        val skip = goal?.takeIf { durationMs > 0 && it.isReopened } ?: return
+        goal = skip.again(0, now())
+        setTime(skip.targetMs)
+    }
+
+    private fun now() = SystemClock.elapsedRealtime()
 
     override fun stop() = control.execute { mediaPlayer.stop() }
 
@@ -154,8 +203,8 @@ internal class VlcPlayer(
             MediaPlayer.Event.EndReached -> setStatus(Status.ENDED)
             MediaPlayer.Event.EncounteredError ->
                 _state.update { it.copy(status = Status.ERROR, error = PlayerError.STREAM_FAILED) }
-            MediaPlayer.Event.TimeChanged -> _state.update { it.copy(positionMs = event.timeChanged) }
-            MediaPlayer.Event.LengthChanged -> _state.update { it.copy(durationMs = event.lengthChanged) }
+            MediaPlayer.Event.TimeChanged -> onTime(event.timeChanged)
+            MediaPlayer.Event.LengthChanged -> onLength(event.lengthChanged)
             MediaPlayer.Event.SeekableChanged -> _state.update { it.copy(seekable = event.seekable) }
             MediaPlayer.Event.Vout -> applyAspect()
             MediaPlayer.Event.ESAdded, MediaPlayer.Event.ESDeleted, MediaPlayer.Event.ESSelected -> refreshTracks()
@@ -163,8 +212,9 @@ internal class VlcPlayer(
         }
     }
 
-    /** A failed stream stops too; its error stays on screen. */
+    /** A failed stream stops too; its error stays on screen. So does a recording being opened again. */
     private fun onStopped() {
+        if (goal?.isReopened == true) return
         if (_state.value.status != Status.ERROR) setStatus(Status.IDLE)
     }
 
@@ -196,6 +246,9 @@ internal class VlcPlayer(
         const val FAST_SEEK = true
         const val DISABLED_TRACK = -1
         const val MILLIS_PER_SECOND = 1000L
+
+        /** A past programme as an HLS list of segments; live channels can be HLS too, but aren't skipped in. */
+        val MediaSource.isRecording: Boolean get() = !isLive && ".m3u8" in url
 
         fun vlcOptions(settings: PlayerSettings, verbose: Boolean, textSubtitles: Boolean): List<String> = buildList {
             // libVLC logs to logcat directly, bypassing the redacting logger, and its errors contain

@@ -9,6 +9,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import io.github.gobinathm.portalistv.core.model.ALL_CATEGORIES
 import io.github.gobinathm.portalistv.core.model.FAVORITES_CATEGORY
+import io.github.gobinathm.portalistv.core.model.LiveChannel
+import io.github.gobinathm.portalistv.core.model.Programme
 import io.github.gobinathm.portalistv.core.model.RECENT_CATEGORY
 import io.github.gobinathm.portalistv.core.model.WatchProgress
 import io.github.gobinathm.portalistv.feature.home.HomeActions
@@ -73,6 +75,7 @@ private data class VodPlayerRoute(
     val vodPosterUrl: String?,
     val vodIsSeries: Boolean,
     val vodStartOver: Boolean = false,
+    val vodIsCatchup: Boolean = false,
 )
 
 private fun VodPlayRequest.toRoute(profileId: Long) = VodPlayerRoute(
@@ -99,6 +102,21 @@ private fun WatchProgress.toRoute(profileId: Long) = VodPlayerRoute(
     vodPosterUrl = posterUrl,
     vodIsSeries = isSeries,
 )
+
+/** A past programme on [channel], which plays like a movie. */
+private fun catchupRoute(profileId: Long, channel: LiveChannel, programme: Programme, catchupRef: String) =
+    VodPlayerRoute(
+        profileId = profileId,
+        vodItemId = catchupRef,
+        vodSeasonId = null,
+        vodEpisodeId = null,
+        vodPlaybackRef = null,
+        vodTitle = programme.title,
+        vodSubtitle = channel.name,
+        vodPosterUrl = null,
+        vodIsSeries = false,
+        vodIsCatchup = true,
+    )
 
 /** A category as a TV guide. Names match LiveViewModel's args, which the guide shares. */
 @Serializable
@@ -180,6 +198,11 @@ private fun NavGraphBuilder.liveTv(navController: NavController) {
         GuideScreen(
             onPlay = { channel, categoryId, page ->
                 navController.navigate(PlayerRoute(profileId, categoryId, page, channel.id))
+            },
+            onPlayPast = { channel, programme ->
+                programme.catchupRef?.let {
+                    navController.navigate(catchupRoute(profileId, channel, programme, it))
+                }
             },
         )
     }

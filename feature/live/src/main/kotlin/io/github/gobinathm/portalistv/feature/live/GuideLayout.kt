@@ -55,3 +55,12 @@ internal fun windowFor(block: GuideBlock, windowStart: Long, earliest: Long): Lo
     val mostlyShown = block.startMillis < windowStart && block.endMillis - windowStart >= GUIDE_STEP_MS
     return if (visible || mostlyShown) windowStart else maxOf(earliest, halfHourBefore(block.startMillis))
 }
+
+/**
+ * A key per block that keeps the focused cell alive when its programme turns up: the block that now
+ * covers [focusedKey] (the key of the block with focus) takes that key; every other uses its start.
+ * A key is always a time inside its block, so no two are the same.
+ */
+internal fun blockKeys(blocks: List<GuideBlock>, focusedKey: Long?): List<Long> = blocks.map { block ->
+    focusedKey?.takeIf { it >= block.startMillis && it < block.endMillis } ?: block.startMillis
+}

@@ -30,11 +30,11 @@ class CategoryMarkTest {
     }
 
     @Test
-    fun `a language has the same picture whatever the category, or none`() {
+    fun `a language has the same picture whatever the category`() {
         assertThat(language("HINDI MOVIES")?.art?.picture).isEqualTo(R.drawable.ic_language_hindi)
         assertThat(language("English")?.art?.picture).isEqualTo(R.drawable.ic_language_english)
         assertThat(language("Bengali")).isEqualTo(language("BANGLA"))
-        assertThat(language("ARABIC")?.art).isNull()
+        assertThat(language("ARABIC")?.art?.picture).isEqualTo(R.drawable.ic_language_arabic)
     }
 
     @Test

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A citadel, drawn for this project. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="106"
+    android:viewportHeight="106">
+    <group
+        android:translateX="3"
+        android:translateY="4">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M4,96 V62 h6 v-6 h6 v6 h6 v-6 h6 v6 h6 V30 h-3 V20 h6 v5 h5 v-5 h6 v5 h5 v-5 h6 v10 h-3 V62 h6 v-6 h6 v6 h6 v-6 h6 v6 h6 v34 Z M41.0,96 V83.9 Q41.0,78.4 48,74 Q55.0,78.4 55.0,83.9 V96 Z M46.5,38 h3 v9 h-3 Z M46.5,54 h3 v9 h-3 Z M16,72 h3 v9 h-3 Z M78,72 h3 v9 h-3 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M2,96 h96 v4 h-96 Z" />
+    </group>
+</vector>

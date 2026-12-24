@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A palace gate, drawn for this project. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="106"
+    android:viewportHeight="106">
+    <group
+        android:translateX="3"
+        android:translateY="4">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M18.0,34 Q30.8,30.5 36.56,20 H63.44 Q69.2,30.5 82.0,34 Q75.6,35.5 72.4,36 H27.6 Q24.4,35.5 18.0,34 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M28,36 h44 v12 h-44 Z M33,38 h4 v8 h-4 Z M43,38 h4 v8 h-4 Z M53,38 h4 v8 h-4 Z M63,38 h4 v8 h-4 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M7.0,56 Q24.2,53.5 31.94,46 H68.06 Q75.8,53.5 93.0,56 Q84.4,57.5 80.1,58 H19.9 Q15.6,57.5 7.0,56 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M8,59 h84 v37 h-84 Z M42.0,96 V81.7 Q42.0,75.2 50,70 Q58.0,75.2 58.0,81.7 V96 Z M20.0,96 V85.0 Q20.0,80.0 26,76 Q32.0,80.0 32.0,85.0 V96 Z M68.0,96 V85.0 Q68.0,80.0 74,76 Q80.0,80.0 80.0,85.0 V96 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M2,96 h96 v4 h-96 Z" />
+    </group>
+</vector>

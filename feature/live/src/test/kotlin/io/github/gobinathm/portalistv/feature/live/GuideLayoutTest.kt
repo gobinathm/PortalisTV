@@ -51,6 +51,16 @@ class GuideLayoutTest {
     }
 
     @Test
+    fun `the focused cell keeps its key when its programme turns up`() {
+        val gaps = guideBlocks(emptyList(), 0, 120 * minute)
+        val focused = blockKeys(gaps, focusedKey = null)[1]
+        val loaded = guideBlocks(listOf(show(15, 75), show(75, 120)), 0, 120 * minute)
+        val keys = blockKeys(loaded, focused)
+        assertThat(loaded[keys.indexOf(focused)].programme?.title).isEqualTo("Show 15")
+        assertThat(keys).containsNoDuplicates()
+    }
+
+    @Test
     fun `rounds down to the half hour`() {
         assertThat(halfHourBefore(95 * minute)).isEqualTo(90 * minute)
     }

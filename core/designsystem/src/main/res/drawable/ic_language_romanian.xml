@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A castle in the hills, drawn for this project. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="106"
+    android:viewportHeight="106">
+    <group
+        android:translateX="3"
+        android:translateY="4">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M14,96 V52 H30 V60 H38 V44 H62 V56 H72 V46 H88 V96 Z M44.0,96 V85.0 Q44.0,80.0 50,76 Q56.0,80.0 56.0,85.0 V96 Z M20,60 h4 v8 h-4 Z M78,56 h4 v8 h-4 Z M43,54 h4 v8 h-4 Z M54,54 h4 v8 h-4 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M11,52 L33,52 L22,22 Z M35,44 L65,44 L50,8 Z M69,46 L91,46 L80,20 Z M0,100 Q10,86 24,92 Q50,84 76,92 Q92,86 100,100 Z" />
+    </group>
+</vector>

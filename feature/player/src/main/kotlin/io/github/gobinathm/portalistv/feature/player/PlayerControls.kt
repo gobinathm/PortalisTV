@@ -251,6 +251,7 @@ internal fun Progress(playback: PlaybackState) {
 internal fun PlaybackStatus(ui: PlayerUiState, playback: PlaybackState, modifier: Modifier = Modifier) {
     val message = when {
         ui.noExternalPlayer -> stringResource(R.string.player_no_external)
+        ui.linkFailed && ui.catchup -> stringResource(R.string.player_error_catchup)
         ui.linkFailed -> stringResource(R.string.player_error_link)
         playback.status == Status.ERROR -> stringResource(R.string.player_error_stream)
         ui.resolving || playback.status == Status.OPENING -> stringResource(R.string.player_loading)

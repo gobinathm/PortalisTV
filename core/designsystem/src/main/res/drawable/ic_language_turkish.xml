@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Balloons over Cappadocia, drawn for this project. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="106"
+    android:viewportHeight="106">
+    <group
+        android:translateX="3"
+        android:translateY="4">
+        <group android:translateX="58" android:translateY="30" android:scaleX="1" android:scaleY="1">
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:fillType="evenOdd"
+                android:pathData="M0,44 C-8,34 -26,22 -26,0 A26,26 0 0 1 26,0 C26,22 8,34 0,44 Z M-9,-23 Q-19,4 -5,34 Q-13,4 -6,-24 Z M9,-23 Q19,4 5,34 Q13,4 6,-24 Z" />
+            <path
+                android:strokeColor="#FFFFFFFF"
+                android:strokeWidth="1.2"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round"
+                android:pathData="M-5,38 L-4,50 M5,38 L4,50" />
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M-5,50 h10 v7 h-10 Z" />
+        </group>
+        <group android:translateX="18" android:translateY="38" android:scaleX="0.55" android:scaleY="0.55">
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:fillType="evenOdd"
+                android:pathData="M0,44 C-8,34 -26,22 -26,0 A26,26 0 0 1 26,0 C26,22 8,34 0,44 Z M-9,-23 Q-19,4 -5,34 Q-13,4 -6,-24 Z M9,-23 Q19,4 5,34 Q13,4 6,-24 Z" />
+            <path
+                android:strokeColor="#FFFFFFFF"
+                android:strokeWidth="1.2"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round"
+                android:pathData="M-5,38 L-4,50 M5,38 L4,50" />
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M-5,50 h10 v7 h-10 Z" />
+        </group>
+        <group android:translateX="88" android:translateY="62" android:scaleX="0.4" android:scaleY="0.4">
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:fillType="evenOdd"
+                android:pathData="M0,44 C-8,34 -26,22 -26,0 A26,26 0 0 1 26,0 C26,22 8,34 0,44 Z M-9,-23 Q-19,4 -5,34 Q-13,4 -6,-24 Z M9,-23 Q19,4 5,34 Q13,4 6,-24 Z" />
+            <path
+                android:strokeColor="#FFFFFFFF"
+                android:strokeWidth="1.2"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round"
+                android:pathData="M-5,38 L-4,50 M5,38 L4,50" />
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M-5,50 h10 v7 h-10 Z" />
+        </group>
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M0,100 L10,82 L18,92 L28,78 L38,96 L52,88 L66,96 L78,86 L90,94 L100,88 V100 Z" />
+    </group>
+</vector>

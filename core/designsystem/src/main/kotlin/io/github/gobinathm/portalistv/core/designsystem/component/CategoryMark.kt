@@ -82,7 +82,7 @@ private fun initials(words: List<String>): String = when {
 
 private val LARGE_MARK = 32.dp
 
-/** A category's icon, its language's picture (or initial), or its initials, centered in a [size] square. */
+/** A category's icon, its language's picture, or its initials, centered in a [size] square. */
 @Composable
 fun CategoryMarkView(mark: CategoryMark, modifier: Modifier = Modifier, size: Dp = 28.dp) {
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
@@ -90,10 +90,8 @@ fun CategoryMarkView(mark: CategoryMark, modifier: Modifier = Modifier, size: Dp
         when (mark) {
             is CategoryMark.Icon -> Icon(painterResource(mark.res), contentDescription = null, Modifier.size(size))
             is CategoryMark.Initials -> Text(mark.text, style = textStyle)
-            is CategoryMark.Script -> when (val art = mark.language.art) {
-                null -> Text(mark.language.short, style = textStyle, maxLines = 1, softWrap = false)
-                else -> Icon(painterResource(art.picture), contentDescription = null, Modifier.size(size))
-            }
+            is CategoryMark.Script ->
+                Icon(painterResource(mark.language.art.picture), contentDescription = null, Modifier.size(size))
         }
     }
 }

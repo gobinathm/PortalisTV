@@ -1,6 +1,7 @@
 package io.github.gobinathm.portalistv.core.model
 
 import java.io.IOException
+import java.time.LocalDate
 
 /**
  * Where a profile's content comes from. Screens use only this interface, so another kind of
@@ -25,6 +26,15 @@ interface ContentSource {
 
     /** The programmes on [channel] from now on, as far ahead as the source tells (often most of a day). */
     suspend fun guide(channel: LiveChannel): List<Programme> = nowNext(channel)
+
+    /**
+     * The programmes on [channel] on [date] up to now, including the ones that are over. Those that
+     * can be watched again have a [Programme.catchupRef]. Empty when the source keeps no past guide.
+     */
+    suspend fun pastProgrammes(channel: LiveChannel, date: LocalDate): List<Programme> = emptyList()
+
+    /** A URL for a programme that is over, by its [Programme.catchupRef]. Resolve it right before playback. */
+    suspend fun catchupUrl(catchupRef: String): String = throw IOException("No catch-up")
 
     /** A URL the player can open. Resolve it right before playback; links often expire. */
     suspend fun streamUrl(channel: LiveChannel): String
@@ -67,6 +77,8 @@ data class LiveChannel(
     val adult: Boolean,
     /** Opaque to the app; only the source that produced the channel understands it. */
     val playbackRef: String,
+    /** How far back the source keeps the channel's programmes; 0 for not at all, null when it isn't known. */
+    val catchupHours: Int? = null,
 )
 
 data class VodCategory(val id: String, val title: String, val adult: Boolean)
@@ -147,6 +159,8 @@ data class Programme(
     val description: String?,
     val startMillis: Long,
     val endMillis: Long,
+    /** Set when the source can play the programme again. Opaque to the app; passed to [ContentSource.catchupUrl]. */
+    val catchupRef: String? = null,
 ) {
     /** How far through the programme [nowMillis] is, from 0 to 1. */
     fun progress(nowMillis: Long): Float =

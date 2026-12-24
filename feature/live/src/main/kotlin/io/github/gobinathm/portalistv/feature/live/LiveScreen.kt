@@ -45,6 +45,7 @@ import io.github.gobinathm.portalistv.core.designsystem.component.groupOf
 import io.github.gobinathm.portalistv.core.designsystem.component.mark
 import io.github.gobinathm.portalistv.core.designsystem.component.pausedMessage
 import io.github.gobinathm.portalistv.core.designsystem.component.railEntries
+import io.github.gobinathm.portalistv.core.designsystem.component.rowsAhead
 import io.github.gobinathm.portalistv.core.designsystem.component.tapToClick
 import io.github.gobinathm.portalistv.core.designsystem.component.usingTouch
 import io.github.gobinathm.portalistv.core.designsystem.theme.PortalisTheme
@@ -243,7 +244,7 @@ private fun ChannelList(state: LiveUiState, imageLoader: ImageLoader?, actions: 
     // Follows the TV's 12/24-hour setting.
     val timeFormat = remember(context) { AndroidDateFormat.getTimeFormat(context) }
     // A new list per category, so each starts at the top.
-    val listState = remember(state.selectedCategoryId) { LazyListState() }
+    val listState = remember(state.selectedCategoryId) { LazyListState(cacheWindow = rowsAhead()) }
     LazyColumn(
         state = listState,
         modifier = Modifier.focusGroup().focusRestorer(),

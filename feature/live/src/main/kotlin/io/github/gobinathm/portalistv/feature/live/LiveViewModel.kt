@@ -33,6 +33,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import java.io.IOException
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import javax.inject.Inject
 
 data class LiveUiState(
@@ -96,6 +99,11 @@ class LiveViewModel @Inject constructor(
     private val guide = GuideCache()
     private val guideRequests = Semaphore(GUIDE_PARALLEL_REQUESTS)
     private var visible = IntRange.EMPTY
+
+    private val past = PastGuide()
+    private var pastJob: Job? = null
+    private var pastFrom = Long.MAX_VALUE
+    private var pastChannelId: String? = null
 
     init {
         loadCategories()
@@ -172,6 +180,18 @@ class LiveViewModel @Inject constructor(
         visible = first..last
         if (_state.value.pages.needsMore(last)) loadMore()
         loadGuide()
+        loadPast()
+    }
+
+    /**
+     * The guide moved to [windowStart], or to another channel. Past programmes are fetched for the
+     * channel with focus, so they're there when moving back; for the whole screen once it shows the past.
+     */
+    fun onGuideMoved(channelId: String?, windowStart: Long) {
+        if (channelId == pastChannelId && windowStart == pastFrom) return
+        pastChannelId = channelId
+        pastFrom = windowStart
+        loadPast()
     }
 
     /** What was chosen for [channel]: adding it to favorites, or a change from a favorite's menu. */
@@ -259,6 +279,44 @@ class LiveViewModel @Inject constructor(
             .forEach { channel -> viewModelScope.launch { fetchGuide(contentSource, channel) } }
     }
 
+    private fun loadPast() {
+        val contentSource = source ?: return
+        val from = pastFrom
+        if (from == Long.MAX_VALUE) return
+        pastJob?.cancel()
+        pastJob = viewModelScope.launch {
+            // Rows and hours that are only passed over aren't asked for.
+            delay(PAST_SETTLE_MS)
+            val now = System.currentTimeMillis()
+            val showsPast = from < now - GUIDE_STEP_MS
+            val channels = _state.value.channels
+                .filterIndexed { index, channel -> channel.id == pastChannelId || (showsPast && index in visible) }
+            val today = dateOf(now)
+            channels.forEach { channel ->
+                val earliest = maxOf(from - GUIDE_SPAN_MS, earliestFor(channel, halfHourBefore(now)))
+                // Newest first, as that's where the viewer comes from; nothing for a channel that keeps nothing.
+                val days = if (channel.catchupHours == 0) emptyList() else daysBack(today, dateOf(earliest))
+                days.filter { past.claim(channel.id, it, today, now) }
+                    // Not a child of this job: moving on mustn't cancel a fetch that has started.
+                    .forEach { date -> viewModelScope.launch { fetchPast(contentSource, channel, date) } }
+            }
+        }
+    }
+
+    private suspend fun fetchPast(contentSource: ContentSource, channel: LiveChannel, date: LocalDate) {
+        val programmes = try {
+            guideRequests.withPermit { contentSource.pastProgrammes(channel, date) }
+        } catch (e: CancellationException) {
+            past.release(channel.id, date)
+            throw e
+        } catch (e: IOException) {
+            Log.w(TAG, e) { "No past guide for channel ${channel.id}" }
+            emptyList()
+        }
+        past.store(channel.id, date, programmes, System.currentTimeMillis())
+        _state.update { it.copy(guide = past.mergeInto(guide.snapshot())) }
+    }
+
     private suspend fun fetchGuide(contentSource: ContentSource, channel: LiveChannel) {
         try {
             // The full guide rather than now/next: the guide view shows hours ahead from the same data.
@@ -271,7 +329,7 @@ class LiveViewModel @Inject constructor(
             Log.w(TAG, e) { "No guide for channel ${channel.id}" }
             guide.failed(channel.id, System.currentTimeMillis())
         }
-        _state.update { it.copy(guide = guide.snapshot()) }
+        _state.update { it.copy(guide = past.mergeInto(guide.snapshot())) }
     }
 
     companion object {
@@ -282,6 +340,13 @@ class LiveViewModel @Inject constructor(
 
         /** Channels below the visible ones whose guide is fetched too, so it's there when scrolled to. */
         private const val GUIDE_LOOKAHEAD = 6
+        private const val PAST_SETTLE_MS = 300L
         private const val CLOCK_TICK_MS = 30_000L
     }
 }
+
+private fun dateOf(millis: Long): LocalDate = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
+
+/** From [last] back to [first], both included. */
+private fun daysBack(last: LocalDate, first: LocalDate): List<LocalDate> =
+    generateSequence(last) { it.minusDays(1) }.takeWhile { it >= first }.toList()

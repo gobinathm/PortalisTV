@@ -5,9 +5,12 @@ import io.github.gobinathm.portalistv.core.common.log.Redactor
 import io.github.gobinathm.portalistv.core.network.HttpClients
 import io.github.gobinathm.portalistv.core.stalker.AccountBlockedException
 import io.github.gobinathm.portalistv.core.stalker.CaptureRedaction
+import io.github.gobinathm.portalistv.core.stalker.Channel
 import io.github.gobinathm.portalistv.core.stalker.ExchangeRecorder
 import io.github.gobinathm.portalistv.core.stalker.StalkerClient
 import io.github.gobinathm.portalistv.core.stalker.VodSection
+import io.github.gobinathm.portalistv.core.stalker.catchupLink
+import io.github.gobinathm.portalistv.core.stalker.dayGuide
 import io.github.gobinathm.portalistv.core.stalker.seriesContents
 import io.github.gobinathm.portalistv.core.stalker.vodCategories
 import io.github.gobinathm.portalistv.core.stalker.vodLink
@@ -16,6 +19,7 @@ import io.github.gobinathm.portalistv.core.stalker.vodYears
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.text.SimpleDateFormat
+import java.time.LocalDate
 import java.util.Date
 import java.util.Locale
 
@@ -46,9 +50,11 @@ fun main(args: Array<String>) {
     if (!ok) System.exit(1)
 }
 
+@Suppress("LongMethod") // A plain list of steps.
 private suspend fun runSteps(client: StalkerClient): Boolean {
     var channelCmd: String? = null
     var channelIds: List<String> = emptyList()
+    var channels: List<Channel> = emptyList()
     var logoUrls: List<Pair<String, String?>> = emptyList()
     val steps: List<Pair<String, suspend () -> String>> = listOf(
         "connect" to {
@@ -60,6 +66,7 @@ private suspend fun runSteps(client: StalkerClient): Boolean {
             val page = client.channels(genreId = "*", page = 1)
             channelCmd = page.items.firstOrNull()?.cmd
             channelIds = page.items.map { it.id }
+            channels = page.items
             logoUrls = page.items.map { it.id to it.logoUrl }
             "${page.items.size} on page 1, ${page.totalItems} in total, ${page.pageCount} pages"
         },
@@ -84,6 +91,7 @@ private suspend fun runSteps(client: StalkerClient): Boolean {
             val hours = seconds / SECONDS_PER_HOUR
             "up to ${longest.size} programmes ($hours h) per channel when asking for $LONG_EPG_SIZE"
         },
+        "catch_up" to { catchUpSummary(client, channels) },
         "vod" to { vodSummary(client, VodSection.MOVIES) },
         "series" to { vodSummary(client, VodSection.SERIES) },
         "vod_search" to { searchSummary(client) },
@@ -158,6 +166,23 @@ private suspend fun searchSummary(client: StalkerClient): String {
         "; by actor: $byActorSummary"
 }
 
+/** Whether past programmes can be listed and played on the first channel that keeps them. */
+private suspend fun catchUpSummary(client: StalkerClient, channels: List<Channel>): String {
+    val archived = channels.filter { it.archiveHours > 0 }
+    val now = System.currentTimeMillis() / MILLIS
+    val hours = archived.maxOfOrNull { it.archiveHours }
+    val summary = "${archived.size} of ${channels.size} channels keep up to $hours h"
+    for (channel in archived.take(EPG_SAMPLE)) {
+        val pages = listOf(0L, 1L).map { client.dayGuide(channel.id, LocalDate.now().minusDays(it).toString(), 1) }
+        val past = pages.flatMap { it.items }.filter { it.stopSeconds < now }
+        val programme = past.maxByOrNull { it.stopSeconds } ?: continue
+        val link = programme.id?.let { id -> outcome { "scheme ${client.catchupLink(id).substringBefore(':')}" } }
+        return "$summary; today and yesterday list ${pages.map { it.totalItems }} programmes, " +
+            "${pages.first().pageSize} a page; ${past.size} are over; link: ${link ?: "no programme id"}"
+    }
+    return "$summary; no past programmes listed"
+}
+
 /** Whether the portal lists years, and whether filtering by one narrows the list. */
 private suspend fun yearsSummary(client: StalkerClient): String {
     val years = client.vodYears(VodSection.MOVIES, ALL)
@@ -198,3 +223,4 @@ private const val MIN_SEARCH_WORD = 4
 private const val EPG_SAMPLE = 5
 private const val LONG_EPG_SIZE = 30
 private const val SECONDS_PER_HOUR = 3600
+private const val MILLIS = 1000

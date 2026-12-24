@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Azadi Tower, drawn for this project. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="106"
+    android:viewportHeight="106">
+    <group
+        android:translateX="3"
+        android:translateY="4">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M10,96 Q34,74 36,24 H64 Q66,74 90,96 H70 Q66,66 50,60 Q34,66 30,96 Z M35,14 h30 v9 h-30 Z M35,8 h4 v6 h-4 Z M43.5,8 h4 v6 h-4 Z M52.5,8 h4 v6 h-4 Z M61,8 h4 v6 h-4 Z M2,96 h96 v4 h-96 Z" />
+    </group>
+</vector>

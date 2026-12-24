@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A tower in the style of the Minar-e-Pakistan, drawn for this project. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="106"
+    android:viewportHeight="106">
+    <group
+        android:translateX="3"
+        android:translateY="4">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M44,84 L56,84 L53,26 L47,26 Z M43,40 h14 v3 h-14 Z M42,58 h16 v3 h-16 Z M46.17,26 C43.92,20.6 47.52,17.0 50,14 C52.48,17.0 56.08,20.6 53.83,26 Z M49.3,8 h1.4 v8 h-1.4 Z M50,90 Q32,54 16,89.2 L38,94 Z M50,90 Q16,68 6,92.0 L38,94 Z M50,90 Q68,54 84,89.2 L62,94 Z M50,90 Q84,68 94,92.0 L62,94 Z M24,90 h52 v6 h-52 Z M2,96 h96 v4 h-96 Z" />
+    </group>
+</vector>

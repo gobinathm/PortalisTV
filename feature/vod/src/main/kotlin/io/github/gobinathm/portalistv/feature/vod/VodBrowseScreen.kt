@@ -51,6 +51,7 @@ import io.github.gobinathm.portalistv.core.designsystem.component.groupOf
 import io.github.gobinathm.portalistv.core.designsystem.component.mark
 import io.github.gobinathm.portalistv.core.designsystem.component.pausedMessage
 import io.github.gobinathm.portalistv.core.designsystem.component.railEntries
+import io.github.gobinathm.portalistv.core.designsystem.component.rowsAhead
 import io.github.gobinathm.portalistv.core.designsystem.component.tapToClick
 import io.github.gobinathm.portalistv.core.designsystem.theme.PortalisTheme
 import io.github.gobinathm.portalistv.core.designsystem.theme.Spacing
@@ -298,7 +299,7 @@ private fun PosterGrid(
     onLongClick: (VodItem) -> Unit,
 ) {
     // A new grid per category, so each starts at the top.
-    val gridState = remember(state.selectedCategoryId) { LazyGridState() }
+    val gridState = remember(state.selectedCategoryId) { LazyGridState(cacheWindow = rowsAhead()) }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(GridPoster.width),
         state = gridState,

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A temple, drawn for this project. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="106"
+    android:viewportHeight="106">
+    <group
+        android:translateX="3"
+        android:translateY="4">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M6,36 L50,12 L94,36 Z M8,38 h84 v6 h-84 Z M10.5,46 h11 v3 h-11 Z M12,49 h8 v37 h-8 Z M27.5,46 h11 v3 h-11 Z M29,49 h8 v37 h-8 Z M44.5,46 h11 v3 h-11 Z M46,49 h8 v37 h-8 Z M61.5,46 h11 v3 h-11 Z M63,49 h8 v37 h-8 Z M78.5,46 h11 v3 h-11 Z M80,49 h8 v37 h-8 Z M8,87 h84 v4 h-84 Z M3,92 h94 v4 h-94 Z M2,96 h96 v4 h-96 Z" />
+    </group>
+</vector>

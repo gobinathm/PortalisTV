@@ -61,6 +61,8 @@ data class PlayerUiState(
     val guide: List<Programme> = emptyList(),
     /** What's playing when it's a movie or an episode rather than a channel. */
     val vod: VodTitle? = null,
+    /** [vod] is a past programme of a channel. */
+    val catchup: Boolean = false,
     /** Where left/right presses are taking playback; it seeks there once they pause. */
     val scrubTargetMs: Long? = null,
     /** Shown briefly after a remote button added (true) or removed (false) the channel as a favorite. */
@@ -123,6 +125,7 @@ class PlayerViewModel @Inject constructor(
     private var scrubJob: Job? = null
     private var noticeJob: Job? = null
     private var previousChannel: LiveChannel? = null
+    private var catchupPositionMs = 0L
 
     private val _sleep = MutableStateFlow(SleepTimer())
     val sleep: StateFlow<SleepTimer> = _sleep.asStateFlow()
@@ -268,11 +271,13 @@ class PlayerViewModel @Inject constructor(
         val contentSource = source ?: return
         tuneJob?.cancel()
         progressJob?.cancel()
-        _state.update { PlayerUiState(vod = request.title, pictureInPicture = it.pictureInPicture) }
+        _state.update {
+            PlayerUiState(vod = request.title, catchup = request.isCatchup, pictureInPicture = it.pictureInPicture)
+        }
         tuneJob = viewModelScope.launch {
             try {
-                val url = contentSource.vodStreamUrl(request.playback)
-                val startMs = if (resume) watchProgress.get(profileId, request.playback)?.resumeMs ?: 0 else 0
+                val url = contentSource.urlOf(request)
+                val startMs = if (resume) resumePosition(request) else 0
                 val media = MediaSource(
                     url,
                     listOfNotNull(request.title.title, request.title.subtitle).joinToString("  ·  "),
@@ -302,12 +307,20 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
+    private suspend fun resumePosition(request: VodRequest): Long =
+        if (request.isCatchup) catchupPositionMs else watchProgress.get(profileId, request.playback)?.resumeMs ?: 0
+
     /** Stores the position of the movie or episode playing; nothing for live TV or before it starts. */
     private fun saveProgress() {
         val request = vod
         // Nothing to keep before the stream has started, or for live TV.
         val playback = _player.value?.state?.value?.takeIf { it.durationMs > 0 && it.positionMs > 0 }
         if (request == null || playback == null) return
+        if (request.isCatchup) {
+            // Only for coming back to the app: the portal deletes it in a few days, so it isn't listed on Home.
+            catchupPositionMs = playback.positionMs
+            return
+        }
         val progress = WatchProgress(
             playback = request.playback,
             title = request.title.title,
@@ -394,3 +407,6 @@ class PlayerViewModel @Inject constructor(
         private const val TAG = "Player"
     }
 }
+
+private suspend fun ContentSource.urlOf(request: VodRequest): String =
+    if (request.isCatchup) catchupUrl(request.playback.itemId) else vodStreamUrl(request.playback)

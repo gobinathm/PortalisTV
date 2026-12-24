@@ -28,7 +28,7 @@ Foundation first: no user-facing feature is built until security, storage, CI an
 
 ## M4 — Live TV
 - [x] Categories, channel grid, zapping, favorites, now/next
-- [ ] Meets the scroll performance budget (moved to v1.1)
+- [ ] Meets the scroll performance budget (see M9)
 
 ## M5 — Movies & Series
 - [x] Paged grids, detail pages, resume, continue watching
@@ -51,10 +51,17 @@ Foundation first: no user-facing feature is built until security, storage, CI an
 - [x] Runs on an older, low-memory box: Chromecast with Google TV HD (32-bit, 1.4 GB), with light mode switched on automatically
 - [x] v1.0.0 tag
 
-## v1.1
+## M9 — v1 polish
+- [x] On demand above Live TV on Home; Live and on-demand tiles told apart at a glance (LIVE badge and rings, play button and film edges)
+- [x] A picture and colours for every language the app knows, drawn for this project
+- [x] Player: picture size applies on every channel, 115 % and 133 % zoom, skipping while paused starts playback again, Back leaves in one press
+- [x] Black theme is fully black, for OLED TVs
+- [ ] Catch-up: go left in the TV guide to past programmes and play them, on portals that keep them
 - [ ] Meet the 16 ms [scrolling budget](ARCHITECTURE.md#performance-budget) everywhere (M4). Left: rows that appear in one frame spend most of it laying out text and drawing images, in the grid and the guide
+
+## v1.1
 - [ ] Release build on Linux and Windows (CI job `install-guide`, needs a first run)
-- [ ] Catch-up and timeshift: play past programmes from the guide on portals that keep an archive
+- [ ] Timeshift: pause and rewind a live channel (catch-up covers programmes that are over)
 - [ ] Programme reminders
 
 ## Later (TODO)
