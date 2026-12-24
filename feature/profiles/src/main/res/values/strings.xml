@@ -2,16 +2,42 @@
 <resources>
     <!-- Profile picker -->
     <string name="profiles_title">Who\'s watching?</string>
-    <string name="profiles_hint">Press OK to open a profile. Hold OK to edit it.</string>
-    <string name="profiles_hint_touch">Tap a profile to open it. Touch and hold to edit it.</string>
-    <string name="profiles_empty">Add a profile for your own portal to get started.</string>
+    <string name="viewers_hint">Press OK to start watching. Hold OK to edit a profile.</string>
+    <string name="viewers_hint_touch">Tap to start watching. Touch and hold to edit a profile.</string>
+    <string name="viewers_empty">Add yourself to get started. Everyone gets their own history, My list and favorites.</string>
+    <string name="viewers_kids">Kids</string>
+    <string name="viewers_leave_kids">Leaving a Kids profile needs the parental PIN.</string>
     <string name="profiles_add">Add profile</string>
     <string name="profiles_settings">Settings</string>
     <string name="profiles_not_secure">Not secure</string>
-    <string name="profiles_unavailable">Your profiles can\'t be read on this device. The encryption key may have been reset.</string>
+    <string name="profiles_unavailable">Your portal and profiles can\'t be read on this device. The encryption key may have been reset.</string>
+
+    <!-- First launch -->
+    <string name="welcome_title">Welcome</string>
+    <string name="welcome_hint">Start by setting up your provider\'s portal. You can change it later in Settings.</string>
+    <string name="welcome_set_up">Set up portal</string>
+
+    <!-- Adding and editing a person -->
+    <string name="viewer_title_new">New profile</string>
+    <string name="viewer_title_edit">Edit profile</string>
+    <string name="viewer_kids">Kids</string>
+    <string name="viewer_kids_becomes">Turning this on clears what this profile was watching.</string>
+    <string name="viewer_kids_hint">Hides adult categories, channels and titles. Leaving this profile asks for the parental PIN.</string>
+    <string name="viewer_kids_hint_no_pin">Hides adult categories, channels and titles. Set a parental PIN in Settings, or anyone can switch to another profile.</string>
+    <!-- %1$s is a person's name. -->
+    <string name="viewer_delete_confirm">Delete %1$s\'s profile, with its history, My list and favorites? This can\'t be undone.</string>
+
+    <!-- Settings > Portal -->
+    <string name="portals_title">Portal</string>
+    <string name="portals_hint">Your provider\'s portal, shared by everyone. Select it to edit.</string>
+    <string name="portals_in_use">In use</string>
+    <string name="portals_use">Use this portal</string>
+    <string name="portals_edit">Edit</string>
+    <string name="portals_add">Add another portal</string>
+    <string name="portals_backup">Backup</string>
 
     <!-- Backup -->
-    <string name="backup_export">Back up profiles</string>
+    <string name="backup_export">Back up</string>
     <string name="backup_import">Restore from backup</string>
     <string name="backup_password_title">Backup password</string>
     <string name="backup_password_hint">At least 8 characters. You need it to restore the backup, and it can\'t be recovered.</string>
@@ -19,10 +45,10 @@
     <string name="backup_restore_password_hint">The password used when the backup was made.</string>
     <string name="backup_working">Encrypting or decrypting. This takes a few seconds.</string>
     <plurals name="backup_exported">
-        <item quantity="one">Backed up %d profile.</item>
-        <item quantity="other">Backed up %d profiles.</item>
+        <item quantity="one">Backed up %d portal and everyone\'s profiles, without their history.</item>
+        <item quantity="other">Backed up %d portals and everyone\'s profiles, without their history.</item>
     </plurals>
-    <string name="backup_imported">Backup restored. Added: %1$d. Replaced: %2$d. Skipped as invalid: %3$d.</string>
+    <string name="backup_imported">Backup restored, with everyone\'s profiles. Portals added: %1$d. Replaced: %2$d. Skipped as invalid: %3$d.</string>
     <string name="backup_wrong_password">Wrong password, or the file is damaged.</string>
     <string name="backup_not_a_backup">This file isn\'t a Portalis TV backup, or it was made by a newer version.</string>
     <string name="backup_saved_to">Saved to %1$s. To keep it safe or move it to another device, copy it with adb pull.</string>
@@ -32,15 +58,15 @@
     <string name="backup_failed">The backup couldn\'t be completed.</string>
 
     <!-- Editor -->
-    <string name="editor_title_new">New profile</string>
-    <string name="editor_title_edit">Edit profile</string>
+    <string name="editor_title_new">New portal</string>
+    <string name="editor_title_edit">Edit portal</string>
     <string name="editor_save">Save</string>
     <string name="editor_delete">Delete</string>
-    <string name="editor_delete_confirm">Delete this profile? This can\'t be undone.</string>
+    <string name="editor_delete_confirm">Delete this portal, with everyone\'s history, My list and favorites on it? This can\'t be undone.</string>
     <string name="editor_cancel">Cancel</string>
     <string name="editor_ok">OK</string>
     <string name="editor_fix_errors">Fix the highlighted fields to save.</string>
-    <string name="editor_save_failed">The profile couldn\'t be saved.</string>
+    <string name="editor_save_failed">The portal couldn\'t be saved.</string>
     <string name="editor_not_set">Not set</string>
     <string name="editor_hidden">••••••</string>
     <string name="editor_device_default">Device default</string>
@@ -117,5 +143,4 @@
     <string name="error_proxy_host_required">Enter the proxy host.</string>
     <string name="error_proxy_port_invalid">Enter a port from 1 to 65535.</string>
     <string name="error_udpxy_url_invalid">Enter a full http:// address.</string>
-    <string name="profiles_opens_at_start">Opens at start</string>
 </resources>

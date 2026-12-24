@@ -1,22 +1,14 @@
 package io.github.gobinathm.portalistv.core.data
 
 import com.google.common.truth.Truth.assertThat
-import io.github.gobinathm.portalistv.core.datastore.AppSettings
-import io.github.gobinathm.portalistv.core.datastore.SettingsRepository
 import io.github.gobinathm.portalistv.core.security.PinHasher
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
 class ParentalLockTest {
-    private val settings = object : SettingsRepository {
-        override val settings = MutableStateFlow(AppSettings())
-
-        override suspend fun update(transform: (AppSettings) -> AppSettings) = settings.update(transform)
-    }
+    private val settings = InMemorySettingsRepository()
     private var now = 0L
 
     private fun lock(dispatcher: TestDispatcher) =

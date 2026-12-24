@@ -8,27 +8,30 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface WatchProgressDao {
-    /** Everything a profile has watched, most recent first. */
-    @Query("SELECT * FROM watch_progress WHERE profile_id = :profileId ORDER BY updated_at DESC")
-    fun observe(profileId: Long): Flow<List<WatchProgressEntity>>
+    /** Everything a viewer has watched, most recent first. */
+    @Query("SELECT * FROM watch_progress WHERE $OWNED ORDER BY updated_at DESC")
+    fun observe(viewerId: Long, profileId: Long): Flow<List<WatchProgressEntity>>
 
     /** One movie's entry, or every episode of a series. */
     @Query(
-        "SELECT * FROM watch_progress WHERE profile_id = :profileId AND item_id = :itemId ORDER BY updated_at DESC",
+        "SELECT * FROM watch_progress WHERE $OWNED AND item_id = :itemId ORDER BY updated_at DESC",
     )
-    fun observeItem(profileId: Long, itemId: String): Flow<List<WatchProgressEntity>>
+    fun observeItem(viewerId: Long, profileId: Long, itemId: String): Flow<List<WatchProgressEntity>>
 
     @Query(
         "SELECT * FROM watch_progress " +
-            "WHERE profile_id = :profileId AND item_id = :itemId AND episode_key = :episodeKey",
+            "WHERE $OWNED AND item_id = :itemId AND episode_key = :episodeKey",
     )
-    suspend fun get(profileId: Long, itemId: String, episodeKey: String): WatchProgressEntity?
+    suspend fun get(viewerId: Long, profileId: Long, itemId: String, episodeKey: String): WatchProgressEntity?
 
     @Upsert
     suspend fun upsert(progress: WatchProgressEntity)
 
-    @Query("DELETE FROM watch_progress WHERE profile_id = :profileId AND item_id = :itemId")
-    suspend fun deleteItem(profileId: Long, itemId: String)
+    @Query("DELETE FROM watch_progress WHERE $OWNED AND item_id = :itemId")
+    suspend fun deleteItem(viewerId: Long, profileId: Long, itemId: String)
+
+    @Query("DELETE FROM watch_progress WHERE viewer_id = :viewerId")
+    suspend fun deleteViewer(viewerId: Long)
 
     @Query("DELETE FROM watch_progress WHERE profile_id = :profileId")
     suspend fun deleteAll(profileId: Long)

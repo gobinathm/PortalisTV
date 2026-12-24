@@ -6,9 +6,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import io.github.gobinathm.portalistv.core.datastore.AccentColor
 import io.github.gobinathm.portalistv.core.datastore.AppSettings
@@ -22,11 +19,7 @@ import io.github.gobinathm.portalistv.core.designsystem.component.ChoiceRow
 import io.github.gobinathm.portalistv.core.designsystem.component.SectionHeader
 import io.github.gobinathm.portalistv.core.designsystem.component.ValueRow
 
-internal fun LazyListScope.appearanceRows(
-    settings: AppSettings,
-    viewModel: SettingsViewModel,
-    firstRow: FocusRequester,
-) {
+internal fun LazyListScope.appearanceRows(settings: AppSettings, viewModel: SettingsViewModel) {
     item { SectionHeader(stringResource(R.string.settings_section_appearance)) }
     item {
         ChoiceRow(
@@ -34,7 +27,6 @@ internal fun LazyListScope.appearanceRows(
             options = AppTheme.entries.map { ChoiceOption(it.name, stringResource(it.labelRes())) },
             selectedKey = settings.theme.name,
             onSelect = { key -> viewModel.update { it.copy(theme = AppTheme.valueOf(key)) } },
-            modifier = Modifier.focusRequester(firstRow),
         )
     }
     item {

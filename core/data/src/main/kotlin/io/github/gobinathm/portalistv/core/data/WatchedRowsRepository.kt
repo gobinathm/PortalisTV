@@ -24,13 +24,18 @@ class LocalWatchedRowsRepository @Inject constructor(
     // Lazy for the same reason as in LocalProfileRepository: opening the database needs the Keystore.
     private val database: dagger.Lazy<PortalisDatabase>,
     @param:IoDispatcher private val io: CoroutineDispatcher,
+    private val session: ViewerSession,
     private val clock: Clock,
 ) : WatchedRowsRepository {
     private val dao get() = database.get().watchedRowDao()
 
-    override suspend fun recent(profileId: Long): List<String> =
-        withContext(io) { dao.recent(profileId, WATCHED_ROWS_USED) }
+    override suspend fun recent(profileId: Long): List<String> = withContext(io) {
+        val viewerId = session.current()?.id ?: return@withContext emptyList()
+        dao.recent(viewerId, profileId, WATCHED_ROWS_USED)
+    }
 
-    override suspend fun record(profileId: Long, rowId: String) =
-        withContext(io) { dao.upsert(WatchedRowEntity(profileId, rowId, clock.nowMillis())) }
+    override suspend fun record(profileId: Long, rowId: String) = withContext(io) {
+        val viewerId = session.current()?.id ?: return@withContext
+        dao.upsert(WatchedRowEntity(viewerId, profileId, rowId, clock.nowMillis()))
+    }
 }

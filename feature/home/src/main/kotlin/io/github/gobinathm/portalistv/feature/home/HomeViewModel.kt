@@ -9,6 +9,7 @@ import io.github.gobinathm.portalistv.core.common.log.Log
 import io.github.gobinathm.portalistv.core.data.FavoritesRepository
 import io.github.gobinathm.portalistv.core.data.ProfileRepository
 import io.github.gobinathm.portalistv.core.data.RecentChannelsRepository
+import io.github.gobinathm.portalistv.core.data.ViewerSession
 import io.github.gobinathm.portalistv.core.data.WatchProgressRepository
 import io.github.gobinathm.portalistv.core.data.WatchlistRepository
 import io.github.gobinathm.portalistv.core.data.image.PortalImages
@@ -46,6 +47,7 @@ enum class ConnectionError {
 }
 
 data class HomeUiState(
+    /** Who is watching. */
     val profileName: String = "",
     /** The portal is reached over plain HTTP. */
     val notSecure: Boolean = false,
@@ -78,7 +80,7 @@ data class HomeUiState(
 
 data class CategoryPreview(val category: LiveCategory, val channels: List<LiveChannel>)
 
-/** The selected profile's home: what to continue watching, favorite channels, and the categories. */
+/** Home for whoever is watching: what to continue watching, favorite channels, and the categories. */
 @HiltViewModel
 @Suppress("LongParameterList") // Injected collaborators; each is a separate concern.
 class HomeViewModel @Inject constructor(
@@ -91,6 +93,7 @@ class HomeViewModel @Inject constructor(
     private val watchProgress: WatchProgressRepository,
     private val recents: RecentChannelsRepository,
     private val watchlist: WatchlistRepository,
+    session: ViewerSession,
 ) : ViewModel() {
     private val profileId: Long = savedStateHandle[PROFILE_ID_ARG] ?: 0L
 
@@ -108,6 +111,9 @@ class HomeViewModel @Inject constructor(
 
     init {
         retry()
+        viewModelScope.launch {
+            session.viewer.collect { viewer -> _state.update { it.copy(profileName = viewer?.name.orEmpty()) } }
+        }
         viewModelScope.launch {
             val showAdult = settings.settings.first().showAdultContent
             favorites.channels(profileId).collect { list ->
@@ -154,7 +160,7 @@ class HomeViewModel @Inject constructor(
             try {
                 val profile = repository.get(profileId) ?: return@launch
                 _imageLoader.value = images.loader(profile)
-                _state.update { it.copy(profileName = profile.name, notSecure = profile.usesPlainHttp) }
+                _state.update { it.copy(notSecure = profile.usesPlainHttp) }
                 val source = sources.forProfile(profile).also { source = it }
                 source.connect()
                 showAdult = settings.settings.first().showAdultContent

@@ -55,6 +55,7 @@ Foundation first: no user-facing feature is built until security, storage, CI an
 - [ ] Meet the 16 ms [scrolling budget](ARCHITECTURE.md#performance-budget) everywhere (M4). Left: rows that appear in one frame spend most of it laying out text and drawing images, in the grid and the guide
 - [ ] Release build on Linux and Windows (CI job `install-guide`, needs a first run)
 - [x] On Demand opens on rows: Continue watching, Recently added, and one per language, with the focused title's details; See all opens a whole language
+- [x] People profiles: the portal moved to Settings; each person has their own history, My list, favorites and recent channels, and an optional Kids switch (no adult content, PIN to leave)
 - [ ] Catch-up and timeshift: play past programmes from the guide on portals that keep an archive
 - [ ] Programme reminders
 
@@ -65,6 +66,8 @@ No version assigned yet unless noted.
 - [ ] Android TV home-screen channels
 - [ ] Remote control from a phone (pairing code and TLS)
 - [ ] Google Play listing (possible; nothing in the architecture prevents it)
+- [ ] **Decide:** which shared settings become per person. Shared for now: theme and accent, Home row order, remote buttons, audio and subtitle languages. Decide after two weeks of family use of people profiles, or before the v1.1 tag, whichever comes first. Move a setting only if two people actually change it back and forth; audio and subtitle languages are the likeliest, remote buttons the least (one remote)
+- [ ] Decide with it: back up each person's history, My list and favorites too (backups carry portals and people today)
 - [ ] Decide: Media3/ExoPlayer as a second player engine (v1 or later; libVLC and the external-player option cover playback today)
 - [ ] **v2 (or never):** additional content sources (M3U, Xtream), behind the existing `ContentSource` interface
 - [x] Channel logos for your own build, matched by name in the iptv-org database at build time (`tools/logo-pack`); never committed, optional per build

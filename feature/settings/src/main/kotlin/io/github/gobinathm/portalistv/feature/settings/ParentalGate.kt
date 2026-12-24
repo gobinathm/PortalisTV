@@ -14,6 +14,7 @@ import androidx.tv.material3.MaterialTheme
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gobinathm.portalistv.core.data.ParentalLock
 import io.github.gobinathm.portalistv.core.data.PinResult
+import io.github.gobinathm.portalistv.core.data.ViewerSession
 import io.github.gobinathm.portalistv.core.datastore.SettingsRepository
 import io.github.gobinathm.portalistv.core.designsystem.component.PinDialog
 import io.github.gobinathm.portalistv.core.designsystem.component.backdrop
@@ -35,19 +36,27 @@ sealed interface GateState {
     data class Locked(val error: PinResult? = null) : GateState
 }
 
-/** Decides whether Settings and profile editing need the parental PIN, and checks it. */
+/**
+ * Decides whether Settings and editing portals or viewers need the parental PIN, and checks it: when
+ * they are locked in Settings, and always while a kids viewer is watching.
+ */
 @HiltViewModel
 class ParentalGateViewModel @Inject constructor(
     private val lock: ParentalLock,
     settings: SettingsRepository,
+    session: ViewerSession,
 ) : ViewModel() {
+    private var kidsWatching = false
+
     private val _state = MutableStateFlow<GateState>(GateState.Checking)
     val state: StateFlow<GateState> = _state.asStateFlow()
 
     init {
         viewModelScope.launch {
             val parental = settings.settings.first().parental
-            val locked = parental.lockSettings && parental.pin != null && !lock.unlocked.value
+            kidsWatching = session.current()?.kids == true
+            val guarded = parental.lockSettings || kidsWatching
+            val locked = guarded && parental.pin != null && !lock.unlocked.value
             _state.value = if (locked) GateState.Locked() else GateState.Open
         }
     }
@@ -58,11 +67,16 @@ class ParentalGateViewModel @Inject constructor(
             _state.value = if (result == PinResult.Correct) GateState.Open else GateState.Locked(result)
         }
     }
+
+    /** The PIN was for this screen only: a parent hands the remote back to the child. */
+    override fun onCleared() {
+        if (kidsWatching) lock.lock()
+    }
 }
 
 /**
- * Shows [content] only once the parental PIN has been entered, when Settings and profiles are
- * locked; otherwise at once. Dismissing the PIN dialog calls [onLeave].
+ * Shows [content] only once the parental PIN has been entered, when needed (see
+ * [ParentalGateViewModel]); otherwise at once. Dismissing the PIN dialog calls [onLeave].
  */
 @Composable
 fun ParentalGate(

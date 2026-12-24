@@ -76,8 +76,8 @@ Your profiles and settings are kept, as long as you sign with the same key.
 ## 6. Turn developer mode off (optional, recommended)
 After installing, you can turn **USB/Wireless debugging** off again. The app keeps working.
 
-## 7. Back up and move profiles (optional)
-On the profile screen, **Back up profiles** writes all profiles to a file encrypted with a password you choose, and **Restore from backup** reads one back. Profiles with the same identity are replaced; others are added. The password can't be recovered, so keep it somewhere safe.
+## 7. Back up and move your setup (optional)
+In **Settings → Portal**, **Back up** writes your portals and everyone's profiles (not their history or lists) to a file encrypted with a password you choose, and **Restore from backup** reads one back. On a new device, **Restore from backup** is also on the first screen. Portals and profiles with the same identity are replaced; others are added. The password can't be recovered, so keep it somewhere safe.
 
 On TVs with a file manager, the app asks where to save or open the file. Most TVs, including Google TV, have none; the app then uses its own folder, which you reach with ADB (debugging must be on):
 ```sh

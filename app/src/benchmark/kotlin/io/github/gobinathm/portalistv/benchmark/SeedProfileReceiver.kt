@@ -9,15 +9,17 @@ import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import io.github.gobinathm.portalistv.core.data.ProfileDefaults
 import io.github.gobinathm.portalistv.core.data.ProfileRepository
+import io.github.gobinathm.portalistv.core.data.ViewerRepository
 import io.github.gobinathm.portalistv.core.model.Secret
+import io.github.gobinathm.portalistv.core.model.Viewer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * Benchmark builds only: replaces every profile with one pointing at the portal in the `url` extra,
- * usually the mock portal. A single profile opens at start, so the benchmark lands on its home.
+ * Benchmark builds only: replaces every portal with the one in the `url` extra, usually the mock
+ * portal, and every viewer with one. A single viewer opens at start, so the benchmark lands on Home.
  *
  * `adb shell am broadcast -n <package>/io.github.gobinathm.portalistv.benchmark.SeedProfileReceiver --es url <url>`
  */
@@ -26,6 +28,8 @@ class SeedProfileReceiver : BroadcastReceiver() {
     @InstallIn(SingletonComponent::class)
     interface Dependencies {
         fun profiles(): ProfileRepository
+
+        fun viewers(): ViewerRepository
 
         fun defaults(): ProfileDefaults
     }
@@ -45,6 +49,9 @@ class SeedProfileReceiver : BroadcastReceiver() {
                         portal = profile.portal.copy(url = Secret(url), allowInsecureHttp = true),
                     ),
                 )
+                val viewers = dependencies.viewers()
+                viewers.viewers.first().forEach { viewers.delete(it.id) }
+                viewers.save(Viewer(uuid = "benchmark", name = "Benchmark", createdAtMillis = 0))
                 pending.resultCode = 1
             } finally {
                 pending.finish()

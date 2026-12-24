@@ -1,6 +1,7 @@
 package io.github.gobinathm.portalistv.core.data.backup
 
 import io.github.gobinathm.portalistv.core.data.ProfileRepository
+import io.github.gobinathm.portalistv.core.data.ViewerRepository
 import io.github.gobinathm.portalistv.core.data.normalized
 import io.github.gobinathm.portalistv.core.data.validate
 import io.github.gobinathm.portalistv.core.security.PasswordCipher
@@ -19,21 +20,29 @@ import javax.inject.Inject
 data class ImportResult(val added: Int, val replaced: Int, val skipped: Int)
 
 /**
- * Exports all profiles to a password-encrypted file and imports them back, on this or another
- * device. Imported profiles replace those with the same uuid and are added otherwise.
+ * Exports all portals ([io.github.gobinathm.portalistv.core.model.Profile]) and viewers to a
+ * password-encrypted file and imports them back, on this or another device. Imported entries
+ * replace those with the same uuid and are added otherwise. Results count portals only.
  */
 class ProfileBackup(
     private val repository: ProfileRepository,
+    private val viewers: ViewerRepository,
     private val cipher: PasswordCipher,
     private val clock: () -> Long,
 ) {
     @Inject
-    constructor(repository: ProfileRepository) : this(repository, PasswordCipher(), System::currentTimeMillis)
+    constructor(repository: ProfileRepository, viewers: ViewerRepository) :
+        this(repository, viewers, PasswordCipher(), System::currentTimeMillis)
 
     /** @return the number of profiles written. */
     suspend fun export(output: OutputStream, password: CharArray): Int {
         val profiles = repository.profiles.first()
-        val document = BackupDocument(BackupDocument.CURRENT_VERSION, clock(), profiles.map { it.toBackup() })
+        val document = BackupDocument(
+            version = BackupDocument.CURRENT_VERSION,
+            exportedAtMillis = clock(),
+            profiles = profiles.map { it.toBackup() },
+            viewers = viewers.viewers.first().map { it.toBackup() },
+        )
         val plaintext = json.encodeToString(BackupDocument.serializer(), document).encodeToByteArray()
         // Key derivation is deliberately slow; keep it off the main thread.
         val encrypted = withContext(Dispatchers.Default) { cipher.encrypt(plaintext, password) }
@@ -71,7 +80,15 @@ class ProfileBackup(
                 else -> repository.save(incoming.copy(id = existing.id)).also { replaced++ }
             }
         }
+        importViewers(document.viewers)
         return ImportResult(added, replaced, skipped)
+    }
+
+    private suspend fun importViewers(entries: List<BackupViewer>) {
+        for (entry in entries.filter { it.name.isNotBlank() }) {
+            val existing = viewers.getByUuid(entry.uuid)
+            viewers.save(entry.toModel().copy(id = existing?.id ?: 0))
+        }
     }
 
     private fun InputStream.readBounded(): ByteArray {

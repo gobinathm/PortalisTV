@@ -22,7 +22,9 @@ internal data class StoredSettings(
     val preferredSubtitleLanguage: String? = null,
     val pictureInPicture: Boolean = true,
     val showAdultContent: Boolean = false,
+    /** The portal in use; the name dates from when a profile was a portal. */
     val startProfileUuid: String? = null,
+    val lastViewerUuid: String? = null,
     val theme: String = AppTheme.DARK.name,
     val accent: String = AccentColor.AZURE.name,
     /** Row names in order; unknown names are dropped and missing rows added on reading. */
@@ -53,7 +55,8 @@ internal fun StoredSettings.toAppSettings() = AppSettings(
     ),
     pictureInPicture = pictureInPicture,
     showAdultContent = showAdultContent,
-    startProfileUuid = startProfileUuid,
+    portalUuid = startProfileUuid,
+    lastViewerUuid = lastViewerUuid,
     theme = enumOrDefault(theme, AppTheme.DARK),
     accent = enumOrDefault(accent, AccentColor.AZURE),
     homeRows = normalizedHomeRows(
@@ -77,7 +80,8 @@ internal fun AppSettings.toStored() = StoredSettings(
     preferredSubtitleLanguage = player.preferredSubtitleLanguage,
     pictureInPicture = pictureInPicture,
     showAdultContent = showAdultContent,
-    startProfileUuid = startProfileUuid,
+    startProfileUuid = portalUuid,
+    lastViewerUuid = lastViewerUuid,
     theme = theme.name,
     accent = accent.name,
     homeRowOrder = homeRows.map { it.row.name },

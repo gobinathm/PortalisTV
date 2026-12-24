@@ -11,12 +11,14 @@ import io.github.gobinathm.portalistv.core.data.FavoritesRepository
 import io.github.gobinathm.portalistv.core.data.LocalFavoritesRepository
 import io.github.gobinathm.portalistv.core.data.LocalProfileRepository
 import io.github.gobinathm.portalistv.core.data.LocalRecentChannelsRepository
+import io.github.gobinathm.portalistv.core.data.LocalViewerRepository
 import io.github.gobinathm.portalistv.core.data.LocalWatchProgressRepository
 import io.github.gobinathm.portalistv.core.data.LocalWatchedRowsRepository
 import io.github.gobinathm.portalistv.core.data.LocalWatchlistRepository
 import io.github.gobinathm.portalistv.core.data.ProfileDefaults
 import io.github.gobinathm.portalistv.core.data.ProfileRepository
 import io.github.gobinathm.portalistv.core.data.RecentChannelsRepository
+import io.github.gobinathm.portalistv.core.data.ViewerRepository
 import io.github.gobinathm.portalistv.core.data.WatchProgressRepository
 import io.github.gobinathm.portalistv.core.data.WatchedRowsRepository
 import io.github.gobinathm.portalistv.core.data.WatchlistRepository
@@ -37,6 +39,9 @@ annotation class IoDispatcher
 abstract class DataModule {
     @Binds
     abstract fun bindProfileRepository(repository: LocalProfileRepository): ProfileRepository
+
+    @Binds
+    abstract fun bindViewerRepository(repository: LocalViewerRepository): ViewerRepository
 
     @Binds
     abstract fun bindFavoritesRepository(repository: LocalFavoritesRepository): FavoritesRepository

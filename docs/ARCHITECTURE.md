@@ -64,7 +64,8 @@ Screens consume a `ContentSource` interface (categories, channels, movies, serie
 - **Tests:** MockWebServer replaying recorded, redacted fixtures.
 
 ## Configuration model
-- **Profile (per portal):** name; portal URL and language; timezone; plain-HTTP opt-in; proxy; STB model; firmware preset or custom (versions, image info); user-agent preset or custom; display resolution; MAC; serial; device ID / ID2 / signature; hardware vendor/version; compatibility toggles; player choice; UDPXY; external-player key events; favorites; hidden and locked categories.
+- **Viewer (per person):** name; picture; Kids switch; watch history, My list, favorites and recent channels, kept per portal. `ViewerSession` in `:core:data` knows who is watching: repositories and `ContentSources` ask it, so screens don't pass a viewer around, and a Kids viewer gets a `KidsContentSource` that leaves adult content out of every screen.
+- **Profile (per portal, shared by all viewers; "Portal" in the app):** name; portal URL and language; timezone; plain-HTTP opt-in; proxy; STB model; firmware preset or custom (versions, image info); user-agent preset or custom; display resolution; MAC; serial; device ID / ID2 / signature; hardware vendor/version; compatibility toggles; player choice; UDPXY; external-player key events; favorites; hidden and locked categories.
 - **App settings:** theme, accent, text scale, home rows, language; VLC tuning (network caching, hardware decoding, deinterlace, aspect, time-stretch, preferred audio and subtitle languages, subtitle style); controls (overlay timeout, key mapping, number zapping); picture-in-picture; background behavior; start on boot; media session; settings and parental PINs; encrypted backup and restore.
 
 ## Security
