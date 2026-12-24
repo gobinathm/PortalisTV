@@ -1,7 +1,9 @@
 package io.github.gobinathm.portalistv.player.vlc
 
 import android.content.Context
-import android.os.SystemClock
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -25,6 +27,7 @@ import org.videolan.libvlc.LibVLC
 import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
 import org.videolan.libvlc.util.VLCVideoLayout
+import java.io.File
 import java.util.concurrent.Executors
 import org.videolan.R as VlcR
 
@@ -48,16 +51,29 @@ internal class VlcPlayer(
     private var videoLayout: VLCVideoLayout? = null
     private val control = Executors.newSingleThreadExecutor { Thread(it, "Portalis-VLC") }
 
+    /** Where recordings opened partway put their shortened segment list. */
+    private val playlistFile = File(context.cacheDir, "recording.m3u8")
+    private val main = Handler(Looper.getMainLooper())
+
     private var source: MediaSource? = null
 
-    /** A skip in a recording that hasn't been seen to land yet; see [SeekGoal]. */
-    private var goal: SeekGoal? = null
+    /** The open recording's segments, loaded at the first skip; used on [control] only. */
+    private var recording: Lazy<Recording?>? = null
+
+    /** Counts openings, so that of several quick skips only the last is carried out. */
+    @Volatile private var opening = 0
+
+    /** A recording is about to be opened again; until it is, events are about the stream being left. */
+    private var skipping = false
+
+    /** Where in a recording the open part of it starts, or null when all of it is open. */
+    private var partStartMs: Long? = null
 
     private val _state = MutableStateFlow(PlaybackState(aspect = settings.defaultAspect))
     override val state: StateFlow<PlaybackState> = _state.asStateFlow()
 
     init {
-        mediaPlayer.setEventListener(::onEvent)
+        mediaPlayer.setEventListener { if (!skipping) onEvent(it) }
     }
 
     @Composable
@@ -81,29 +97,64 @@ internal class VlcPlayer(
     override fun play(media: MediaSource) {
         _state.value = PlaybackState(status = Status.OPENING, aspect = _state.value.aspect)
         source = media
-        // Recordings ignore the start time option, so they skip there once open.
-        goal = media.startMs.takeIf { it > 0 && media.isRecording }?.let { SeekGoal(it, 0, now()).again(0, now()) }
-        open(media)
+        partStartMs = null
+        skipping = false
+        val id = ++opening
+        control.execute { recording = lazy { Recording.load(media.url, media.userAgent) } }
+        // Recordings ignore libVLC's start time, so they are opened partway instead.
+        if (media.isRecording && media.startMs > 0) {
+            openAt(media, media.startMs, id)
+        } else {
+            control.execute { start(media, media.url.toUri()) }
+        }
     }
 
-    private fun open(media: MediaSource) {
+    /** Opens a recording at [positionMs] and plays it; see [Recording]. One libVLC can seek in is left to it. */
+    private fun openAt(media: MediaSource, positionMs: Long, id: Int) {
+        skipping = true
         control.execute {
-            val vlcMedia = Media(libVlc, media.url.toUri()).apply {
-                setHWDecoderEnabled(
-                    settings.hardwareDecoding != HardwareDecoding.OFF,
-                    settings.hardwareDecoding == HardwareDecoding.ON,
-                )
-                addOption(":network-caching=${settings.networkCachingMs}")
-                media.userAgent?.let { addOption(":http-user-agent=${httpSafeAgent(it)}") }
-                // Starting at the position avoids playing the opening seconds before a seek.
-                if (media.startMs > 0) addOption(":start-time=${media.startMs / MILLIS_PER_SECOND}")
+            if (id != opening) return@execute
+            val (startMs, text) = recording?.value?.from(positionMs) ?: (0L to null)
+            val saved = text != null && runCatching { playlistFile.writeText(text) }.isSuccess
+            when {
+                saved -> start(media, playlistFile.toUri(), startMs = 0) { onOpened(id, startMs) }
+                positionMs == media.startMs -> start(media, media.url.toUri()) { onOpened(id, null) }
+                else -> {
+                    main.post { if (id == opening) skipping = false }
+                    mediaPlayer.setTime(positionMs, FAST_SEEK)
+                    mediaPlayer.play() // In case it was paused.
+                }
             }
-            // Waits for the previous stream's input thread to close.
-            mediaPlayer.media = vlcMedia
-            // The player holds its own reference.
-            vlcMedia.release()
-            mediaPlayer.play()
         }
+    }
+
+    private fun onOpened(id: Int, startMs: Long?) {
+        if (id != opening) return
+        partStartMs = startMs
+        skipping = false
+    }
+
+    /**
+     * Runs on [control]. [onReplaced] runs on the main thread between the last event of the previous
+     * stream and the first of this one.
+     */
+    private fun start(media: MediaSource, uri: Uri, startMs: Long = media.startMs, onReplaced: () -> Unit = {}) {
+        val vlcMedia = Media(libVlc, uri).apply {
+            setHWDecoderEnabled(
+                settings.hardwareDecoding != HardwareDecoding.OFF,
+                settings.hardwareDecoding == HardwareDecoding.ON,
+            )
+            addOption(":network-caching=${settings.networkCachingMs}")
+            media.userAgent?.let { addOption(":http-user-agent=${httpSafeAgent(it)}") }
+            // Starting at the position avoids playing the opening seconds before a seek.
+            if (startMs > 0) addOption(":start-time=${startMs / MILLIS_PER_SECOND}")
+        }
+        // Waits for the previous stream's input thread to close.
+        mediaPlayer.media = vlcMedia
+        // The player holds its own reference.
+        vlcMedia.release()
+        main.post(onReplaced)
+        mediaPlayer.play()
     }
 
     override fun pause() = control.execute { mediaPlayer.pause() }
@@ -111,44 +162,17 @@ internal class VlcPlayer(
     override fun resume() = control.execute { mediaPlayer.play() }
 
     override fun seekTo(positionMs: Long) {
-        if (!_state.value.seekable) return
+        val now = _state.value
+        if (!now.seekable) return
         val target = positionMs.coerceAtLeast(0)
-        if (source?.isRecording == true) goal = SeekGoal(target, _state.value.positionMs, now())
-        setTime(target)
-    }
-
-    private fun setTime(positionMs: Long) = control.execute { mediaPlayer.setTime(positionMs, FAST_SEEK) }
-
-    /** The position moved. While a skip is on its way the target stays on screen instead. */
-    private fun onTime(positionMs: Long) {
-        val skip = goal
-        when (skip?.check(positionMs, now())) {
-            SeekGoal.Outcome.WAIT -> return
-            SeekGoal.Outcome.REOPEN -> source?.let {
-                goal = skip.again(0, now())
-                _state.update { state -> state.copy(status = Status.BUFFERING, positionMs = skip.targetMs) }
-                open(it)
-            }
-            SeekGoal.Outcome.RETRY -> {
-                goal = skip.again(positionMs, now())
-                setTime(skip.targetMs)
-            }
-            SeekGoal.Outcome.LANDED, SeekGoal.Outcome.GIVE_UP, null -> {
-                goal = null
-                _state.update { it.copy(positionMs = positionMs) }
-            }
+        val recorded = source?.takeIf { it.isRecording }
+        if (recorded == null) {
+            control.execute { mediaPlayer.setTime(target, FAST_SEEK) }
+            return
         }
+        _state.value = now.copy(positionMs = target, status = Status.BUFFERING)
+        openAt(recorded, target, ++opening)
     }
-
-    /** The length is known as soon as a recording's segment list is in: the moment it takes a seek. */
-    private fun onLength(durationMs: Long) {
-        _state.update { it.copy(durationMs = durationMs) }
-        val skip = goal?.takeIf { durationMs > 0 && it.isReopened } ?: return
-        goal = skip.again(0, now())
-        setTime(skip.targetMs)
-    }
-
-    private fun now() = SystemClock.elapsedRealtime()
 
     override fun stop() = control.execute { mediaPlayer.stop() }
 
@@ -189,13 +213,14 @@ internal class VlcPlayer(
             mediaPlayer.stop()
             mediaPlayer.release()
             libVlc.release()
+            playlistFile.delete() // Its addresses can hold access tokens.
         }
         control.shutdown()
     }
 
     private fun onEvent(event: MediaPlayer.Event) {
         when (event.type) {
-            MediaPlayer.Event.Opening -> setStatus(Status.OPENING)
+            MediaPlayer.Event.Opening -> onOpening()
             MediaPlayer.Event.Buffering -> onBuffering(event.buffering)
             MediaPlayer.Event.Playing -> setStatus(Status.PLAYING)
             MediaPlayer.Event.Paused -> setStatus(Status.PAUSED)
@@ -203,18 +228,26 @@ internal class VlcPlayer(
             MediaPlayer.Event.EndReached -> setStatus(Status.ENDED)
             MediaPlayer.Event.EncounteredError ->
                 _state.update { it.copy(status = Status.ERROR, error = PlayerError.STREAM_FAILED) }
-            MediaPlayer.Event.TimeChanged -> onTime(event.timeChanged)
-            MediaPlayer.Event.LengthChanged -> onLength(event.lengthChanged)
-            MediaPlayer.Event.SeekableChanged -> _state.update { it.copy(seekable = event.seekable) }
+            MediaPlayer.Event.TimeChanged -> _state.update { it.copy(positionMs = inRecording(event.timeChanged)) }
+            MediaPlayer.Event.LengthChanged -> _state.update { it.copy(durationMs = inRecording(event.lengthChanged)) }
+            MediaPlayer.Event.SeekableChanged -> onSeekable(event.seekable)
             MediaPlayer.Event.Vout -> applyAspect()
             MediaPlayer.Event.ESAdded, MediaPlayer.Event.ESDeleted, MediaPlayer.Event.ESSelected -> refreshTracks()
             else -> Unit
         }
     }
 
-    /** A failed stream stops too; its error stays on screen. So does a recording being opened again. */
+    /** libVLC counts from the start of the part that is open. */
+    private fun inRecording(millis: Long) = millis + (partStartMs ?: 0)
+
+    /** A recording opened partway reports for a moment that it can't seek; skipping works all the same. */
+    private fun onSeekable(seekable: Boolean) = _state.update { it.copy(seekable = seekable || partStartMs != null) }
+
+    /** A skip in a recording opens it again, which should look like any other skip. */
+    private fun onOpening() = setStatus(if (partStartMs == null) Status.OPENING else Status.BUFFERING)
+
+    /** A failed stream stops too; its error stays on screen. */
     private fun onStopped() {
-        if (goal?.isReopened == true) return
         if (_state.value.status != Status.ERROR) setStatus(Status.IDLE)
     }
 

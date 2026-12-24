@@ -1,5 +1,6 @@
 package io.github.gobinathm.portalistv.benchmark
 
+import android.os.SystemClock
 import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.StaleObjectException
@@ -40,20 +41,30 @@ internal class BenchmarkJourneys(private val scope: MacrobenchmarkScope, private
         // Home places its first focus once its rows have loaded; pressing before that moves it away.
         check(device.wait(Until.hasObject(By.focused(true)), TIMEOUT_MS)) { "Nothing took focus on Home" }
         device.waitForIdle()
+        check(device.wait(Until.hasObject(By.text("On demand")), TIMEOUT_MS)) { "On Demand didn't load" }
+        device.waitForIdle()
         // Remote keys only: a touch would put the TV in touch mode, where the first key press is lost.
         var moves = 0
         while (!focusedHas(card)) {
             check(moves++ < MAX_ROW_MOVES) { "Couldn't reach \"$card\" on Home: ${screenText()}" }
-            // Down to the card's row, which focus may enter at any card, then left to its start.
-            val inRow = rowCards.any(::focusedHas)
-            press { if (inRow) pressDPadLeft() else pressDPadDown() }
-            device.waitForIdle()
+            // To the card's row, which focus may enter at any card, then left to its start. On Demand
+            // loads last but sits above Live TV, so focus can start on either side of it.
+            when {
+                rowCards.any(::focusedHas) -> press { pressDPadLeft() }
+                focusedHas(MY_LIST) && rowCards == ON_DEMAND_ROW -> press { pressDPadRight() }
+                LIVE_ROW.any(::focusedHas) && rowCards == ON_DEMAND_ROW -> press { pressDPadUp() }
+                else -> press { pressDPadDown() }
+            }
+            settle()
         }
         press { pressDPadCenter() }
+        // Home shows some of the same names.
+        check(device.wait(Until.gone(By.text("Live TV")), TIMEOUT_MS)) { "\"$card\" didn't open: ${screenText()}" }
         check(device.wait(Until.hasObject(By.textStartsWith(waitFor)), TIMEOUT_MS)) { "\"$waitFor\" didn't load" }
+        settle()
         // From the category rail into the list.
         press { pressDPadRight() }
-        device.waitForIdle()
+        settle()
     }
 
     /**
@@ -67,13 +78,19 @@ internal class BenchmarkJourneys(private val scope: MacrobenchmarkScope, private
             check(moves++ < MAX_ROW_MOVES) { "Couldn't reach the Guide button: ${screenText()}" }
             val onRail = focusedHas(railEntry)
             press { if (onRail) pressDPadRight() else pressDPadUp() }
-            device.waitForIdle()
+            settle()
         }
         press { pressDPadCenter() }
         check(device.wait(Until.hasObject(By.textEndsWith("· $GUIDE_BUTTON")), TIMEOUT_MS)) { "The guide didn't open" }
         // The guide focuses its first channel once the channels are in.
         check(device.wait(Until.hasObject(By.focused(true)), TIMEOUT_MS)) { "Nothing took focus in the guide" }
         device.waitForIdle()
+    }
+
+    /** Waits until focus is where the last press put it: rows that load can still move it. */
+    private fun settle() {
+        device.waitForIdle()
+        SystemClock.sleep(SETTLE_MS)
     }
 
     /** What the screen shows, for failure messages. */
@@ -108,7 +125,11 @@ internal class BenchmarkJourneys(private val scope: MacrobenchmarkScope, private
     private companion object {
         const val SCROLL_PRESSES = 80
         const val TIMEOUT_MS = 20_000L
-        const val MAX_ROW_MOVES = 10
+        const val MAX_ROW_MOVES = 20
+        const val SETTLE_MS = 500L
         const val GUIDE_BUTTON = "Guide"
+
+        /** The first card of the On Demand row, left of the ones the benchmarks open. */
+        const val MY_LIST = "My list"
     }
 }
