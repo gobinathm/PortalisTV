@@ -154,10 +154,12 @@ class HomeViewModel @Inject constructor(
             try {
                 val profile = repository.get(profileId) ?: return@launch
                 _imageLoader.value = images.loader(profile)
-                _state.update { it.copy(profileName = profile.name, notSecure = profile.usesPlainHttp) }
+                showAdult = settings.settings.first().showAdultContent
+                _state.update {
+                    it.copy(profileName = profile.name, notSecure = profile.usesPlainHttp).vodLoading()
+                }
                 val source = sources.forProfile(profile).also { source = it }
                 source.connect()
-                showAdult = settings.settings.first().showAdultContent
                 val categories = source.liveCategories().filter { showAdult || !it.adult }
                 val all = categories.firstOrNull { it.id == ALL_CATEGORIES } ?: LiveCategory(ALL_CATEGORIES, "", false)
                 _state.update {
@@ -178,25 +180,22 @@ class HomeViewModel @Inject constructor(
                         connecting = false,
                         error = e.toConnectionError(),
                         portalMessage = portalMessage,
-                    )
+                    ).vodUnavailable()
                 }
             }
         }
     }
 
-    /** On demand is optional: a portal without it, or a failure here, just leaves the row out. */
+    /** On demand is optional: a portal without it, or a failure here, just takes the row away again. */
     private suspend fun loadVodCategories(source: ContentSource) {
         val categories = try {
             source.vodCategories().filter { showAdult || !it.adult }
         } catch (e: IOException) {
             Log.w(TAG, e) { "On-demand categories could not be loaded" }
+            _state.update { it.vodUnavailable() }
             return
         }
-        if (categories.isEmpty()) return
-        val all = categories.firstOrNull { it.id == ALL_CATEGORIES } ?: VodCategory(ALL_CATEGORIES, "", false)
-        val myList = VodCategory(MY_LIST_CATEGORY, "", adult = false)
-        val portal = categories.filter { c -> c.id != ALL_CATEGORIES }
-        _state.update { it.copy(vodCategories = listOf(myList, all) + portal) }
+        _state.update { it.vodLoaded(categories) }
     }
 
     /** Shows the first page of [category]'s channels under the categories. */
