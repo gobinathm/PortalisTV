@@ -64,7 +64,7 @@ data class HomeUiState(
     /** Movies and episodes started and not finished, most recent first. */
     val continueWatching: List<WatchProgress> = emptyList(),
     /**
-     * On-demand categories, starting with My list ([MY_LIST_CATEGORY]) and everything (id [ALL_CATEGORIES]);
+     * On-demand categories, starting with everything (id [ALL_CATEGORIES]) and My list ([MY_LIST_CATEGORY]);
      * empty without on-demand.
      */
     val vodCategories: List<VodCategory> = emptyList(),
@@ -196,7 +196,7 @@ class HomeViewModel @Inject constructor(
         val all = categories.firstOrNull { it.id == ALL_CATEGORIES } ?: VodCategory(ALL_CATEGORIES, "", false)
         val myList = VodCategory(MY_LIST_CATEGORY, "", adult = false)
         val portal = categories.filter { c -> c.id != ALL_CATEGORIES }
-        _state.update { it.copy(vodCategories = listOf(myList, all) + portal) }
+        _state.update { it.copy(vodCategories = listOf(all, myList) + portal) }
     }
 
     /** Shows the first page of [category]'s channels under the categories. */

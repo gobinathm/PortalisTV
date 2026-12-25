@@ -106,7 +106,7 @@ internal fun CategoryTile(
             ) {
                 if (film) PlayMark() else LiveBadge()
                 if (language == null) {
-                    TileTitle(label)
+                    TileTitle(label, maxLines = 2)
                 } else {
                     Column {
                         TileTitle(language.native)
@@ -140,14 +140,14 @@ private fun BoxScope.TilePicture(mark: CategoryMark, size: Dp) {
 }
 
 @Composable
-private fun TileTitle(text: String) {
+private fun TileTitle(text: String, maxLines: Int = 1) {
     Text(
         text,
         // The shadow keeps long names readable where they reach the picture.
         style = MaterialTheme.typography.titleLarge.copy(shadow = Shadow(Color.Black, blurRadius = 8f)),
         fontWeight = FontWeight.Bold,
         color = Color.White,
-        maxLines = 1,
+        maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
     )
 }

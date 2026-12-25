@@ -104,8 +104,8 @@ class VodDetailViewModel @Inject constructor(
 
     /** Something of this title starts playing: its language moves up on the On Demand page. */
     fun onPlay() {
-        val rowId = seen.rowIdOf(itemId) ?: return
-        viewModelScope.launch { watchedRows.record(profileId, rowId) }
+        val watchedId = seen.watchedIdOf(itemId) ?: return
+        viewModelScope.launch { watchedRows.record(profileId, watchedId) }
     }
 
     fun selectSeason(season: Season) {

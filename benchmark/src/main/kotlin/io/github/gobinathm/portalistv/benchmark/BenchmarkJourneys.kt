@@ -12,7 +12,7 @@ internal const val TARGET_PACKAGE = "$TARGET_PACKAGE_BASE.benchmark"
 
 /** The mock portal's cards in Home's Live TV and On Demand rows; no name is in both. */
 internal val LIVE_ROW = setOf("All channels", "Test streams", "Movies", "Filler")
-internal val ON_DEMAND_ROW = setOf("Everything", "Films", "Series", "Filler movies")
+internal val ON_DEMAND_ROW = setOf("Browse On Demand", "My list", "Films", "Series", "Filler movies")
 
 /** The steps the benchmarks and the Baseline Profile take through the app, with remote keys only. */
 internal class BenchmarkJourneys(private val scope: MacrobenchmarkScope, private val portalUrl: String) {
@@ -50,8 +50,9 @@ internal class BenchmarkJourneys(private val scope: MacrobenchmarkScope, private
             // To the card's row, which focus may enter at any card, then left to its start. On Demand
             // loads last but sits above Live TV, so focus can start on either side of it.
             when {
-                rowCards.any(::focusedHas) -> press { pressDPadLeft() }
-                focusedHas(MY_LIST) && rowCards == ON_DEMAND_ROW -> press { pressDPadRight() }
+                // The On Demand card opened is the last of its row, the Live TV one the first.
+                rowCards.any(::focusedHas) ->
+                    press { if (rowCards == ON_DEMAND_ROW) pressDPadRight() else pressDPadLeft() }
                 LIVE_ROW.any(::focusedHas) && rowCards == ON_DEMAND_ROW -> press { pressDPadUp() }
                 else -> press { pressDPadDown() }
             }
@@ -85,6 +86,23 @@ internal class BenchmarkJourneys(private val scope: MacrobenchmarkScope, private
         // The guide focuses its first channel once the channels are in.
         check(device.wait(Until.hasObject(By.focused(true)), TIMEOUT_MS)) { "Nothing took focus in the guide" }
         device.waitForIdle()
+    }
+
+    /** From the row [open] left focus on, to the grid of all its posters behind See all. */
+    fun openGrid(waitFor: String) {
+        var moves = 0
+        while (!focusedHas(SEE_ALL)) {
+            check(moves++ < MAX_TITLE_MOVES) { "Couldn't reach See all: ${screenText()}" }
+            press { pressDPadRight() }
+            settle()
+        }
+        press { pressDPadCenter() }
+        check(device.wait(Until.gone(By.text(SEE_ALL)), TIMEOUT_MS)) { "The grid didn't open: ${screenText()}" }
+        check(device.wait(Until.hasObject(By.textStartsWith(waitFor)), TIMEOUT_MS)) { "\"$waitFor\" didn't load" }
+        settle()
+        // From the category rail into the grid.
+        press { pressDPadRight() }
+        settle()
     }
 
     /** Waits until focus is where the last press put it: rows that load can still move it. */
@@ -129,7 +147,8 @@ internal class BenchmarkJourneys(private val scope: MacrobenchmarkScope, private
         const val SETTLE_MS = 500L
         const val GUIDE_BUTTON = "Guide"
 
-        /** The first card of the On Demand row, left of the ones the benchmarks open. */
-        const val MY_LIST = "My list"
+        /** The card after a row's last title on the On Demand page, and more presses than reach it. */
+        const val SEE_ALL = "See all"
+        const val MAX_TITLE_MOVES = 30
     }
 }

@@ -47,6 +47,7 @@ import io.github.gobinathm.portalistv.core.designsystem.theme.PortalisTheme
 import io.github.gobinathm.portalistv.core.designsystem.theme.Radius
 import io.github.gobinathm.portalistv.core.designsystem.theme.Spacing
 import io.github.gobinathm.portalistv.core.model.ALL_CATEGORIES
+import io.github.gobinathm.portalistv.core.model.CategoryNode
 import io.github.gobinathm.portalistv.core.model.LiveCategory
 import io.github.gobinathm.portalistv.core.model.LiveChannel
 import io.github.gobinathm.portalistv.core.model.VodCategory
@@ -68,12 +69,22 @@ class HomeActions(
     val onPlayChannel: (channel: LiveChannel, categoryId: String) -> Unit,
     /** A movie or episode from Continue Watching: play it from where it stopped. */
     val onResume: (WatchProgress) -> Unit,
+    /** The On Demand page ([ALL_CATEGORIES]), My list, or the page at the row holding this category. */
     val onOpenVodCategory: (VodCategory) -> Unit,
-    /** A whole language or theme of on-demand categories, by its group key. */
+    /** A language or theme with adult categories only, by its group key: it has no row on the page. */
     val onOpenVodGroup: (groupKey: String) -> Unit,
     val onSwitchProfile: () -> Unit,
     val onSettings: () -> Unit,
-)
+) {
+    /** A language opens at its row, found by any category in it that isn't adult: those have no row. */
+    internal fun openVod(node: CategoryNode<VodCategory>) = when (node) {
+        is CategoryNode.Single -> onOpenVodCategory(node.item)
+        is CategoryNode.Group -> {
+            val shown = node.children.firstOrNull { !it.item.adult }
+            if (shown == null) onOpenVodGroup(node.key) else onOpenVodCategory(shown.item)
+        }
+    }
+}
 
 /** The selected profile's home: favorite channels, then live TV categories. */
 @Composable

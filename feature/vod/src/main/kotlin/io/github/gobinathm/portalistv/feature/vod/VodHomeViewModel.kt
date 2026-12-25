@@ -37,14 +37,25 @@ data class VodHomeUiState(
     val failed: Boolean = false,
     /** Movies and episodes started and not finished, most recent first. */
     val continueWatching: List<WatchProgress> = emptyList(),
-    /** Recently added first, then a row per language or category; those found empty are left out. */
+    /** The titles on My list, most recently added first; a row of its own when there are any. */
+    val myList: List<VodItem> = emptyList(),
+    /** Recently added first, then a row per category; those found empty are left out. */
     val rows: List<VodRow> = emptyList(),
     /** Ids of the titles on My list, for the hold-OK menu. */
     val myListIds: Set<String> = emptySet(),
-)
+    /** The row the page opens at, for a language picked on Home; null opens it at the top. */
+    val startRowId: String? = null,
+) {
+    /** Where [startRowId] is in the page's list, which has Continue watching and My list above [rows]. */
+    val startIndex: Int
+        get() {
+            val index = rows.indexOfFirst { it.source.id == startRowId }
+            return if (index < 0) 0 else index + listOf(continueWatching, myList).count { it.isNotEmpty() }
+        }
+}
 
 /**
- * The On Demand page: what to continue, what's new, and a row per language or category. Rows load
+ * The On Demand page: what to continue, My list, what's new, and a row per category. Rows load
  * when the page reaches them, so opening it costs a few requests however many categories there are.
  */
 @HiltViewModel
@@ -60,6 +71,8 @@ class VodHomeViewModel @Inject constructor(
     private val watchedRows: WatchedRowsRepository,
 ) : ViewModel() {
     private val profileId: Long = savedStateHandle[ARG_PROFILE_ID] ?: 0L
+
+    private val startCategoryId: String? = savedStateHandle[ARG_START_CATEGORY_ID]
 
     private val _state = MutableStateFlow(VodHomeUiState())
     val state: StateFlow<VodHomeUiState> = _state.asStateFlow()
@@ -83,9 +96,7 @@ class VodHomeViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            watchlist.items(profileId).collect { list ->
-                _state.update { it.copy(myListIds = list.mapTo(HashSet()) { item -> item.id }) }
-            }
+            watchlist.items(profileId).collect { list -> _state.update { it.withMyList(list) } }
         }
     }
 
@@ -99,15 +110,18 @@ class VodHomeViewModel @Inject constructor(
                 val profile = repository.get(profileId) ?: return@launch
                 _imageLoader.value = images.loader(profile)
                 val contentSource = sources.forProfile(profile).also { source = it }
-                val portalRows = categoryRows(contentSource.vodCategories(), watchedRows.recent(profileId))
-                val recent = VodRowSource(RECENT_ROW, "", listOf(ALL_CATEGORIES), groupKey = null)
-                // Known before the page shows, so the row doesn't push the others down afterwards.
+                val categories = contentSource.vodCategories()
+                val portalRows = categoryRows(categories, watchedRows.recent(profileId))
+                val recent = VodRowSource(RECENT_ROW, "", ALL_CATEGORIES)
+                // Known before the page shows, so these rows don't push the others down afterwards.
+                val myList = watchlist.items(profileId).first()
                 val continueWatching = watchProgress.continueWatching(profileId).first()
                 _state.update { state ->
-                    state.copy(
+                    state.withMyList(myList).copy(
                         loading = false,
                         continueWatching = continueWatching,
                         rows = (listOf(recent) + portalRows).map { VodRow(it) },
+                        startRowId = startCategoryId?.let { rowOf(categories, it)?.id },
                     )
                 }
             } catch (e: CancellationException) {
@@ -139,12 +153,10 @@ class VodHomeViewModel @Inject constructor(
         if (!loadingRows.add(row.id)) return
         viewModelScope.launch {
             try {
-                val pages = MergedPages(row.categoryIds.take(CATEGORIES_PER_ROW)) { categoryId, page ->
-                    requests.withPermit { contentSource.vodItems(categoryId, page) }
-                }
+                val page = requests.withPermit { contentSource.vodItems(row.categoryId, page = 1) }
                 // Adult titles stay out of the rows even when shown elsewhere: rows ask for no PIN.
-                val items = pages.load(1).items.filter { !it.adult }.take(ITEMS_PER_ROW)
-                seen.remember(items, row.id.takeIf { it != RECENT_ROW })
+                val items = page.items.filter { !it.adult }.distinctBy { it.id }.take(ITEMS_PER_ROW)
+                seen.remember(items, row.watchedId)
                 updateRow(row.id) { it.copy(items = items) }
             } catch (e: CancellationException) {
                 throw e
@@ -155,6 +167,12 @@ class VodHomeViewModel @Inject constructor(
                 loadingRows -= row.id
             }
         }
+    }
+
+    /** My list as a row; kept in [seen] so a title opens. Adult titles stay out, as in the other rows. */
+    private fun VodHomeUiState.withMyList(list: List<VodItem>): VodHomeUiState {
+        seen.remember(list)
+        return copy(myList = list.filter { !it.adult }, myListIds = list.mapTo(HashSet()) { it.id })
     }
 
     /** Changes a row; one that turns out empty is dropped. */
@@ -184,15 +202,14 @@ class VodHomeViewModel @Inject constructor(
 
     companion object {
         const val ARG_PROFILE_ID = "profileId"
+        const val ARG_START_CATEGORY_ID = "startCategoryId"
 
         /** The id of the Recently added row, the newest of every category. */
         const val RECENT_ROW = "recent"
+        const val MY_LIST_ROW = "my-list"
+        const val ITEMS_PER_ROW = 20
         private const val TAG = "VodHome"
         private const val MAX_REQUESTS = 2
         private const val ROWS_AHEAD = 1
-        private const val ITEMS_PER_ROW = 20
-
-        /** A language can have a dozen categories; the first few fill a row. See all lists every one. */
-        private const val CATEGORIES_PER_ROW = 4
     }
 }

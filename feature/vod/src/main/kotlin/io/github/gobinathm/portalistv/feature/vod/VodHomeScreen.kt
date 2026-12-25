@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +42,7 @@ import io.github.gobinathm.portalistv.core.designsystem.component.TextInputDialo
 import io.github.gobinathm.portalistv.core.designsystem.component.backdrop
 import io.github.gobinathm.portalistv.core.designsystem.component.tapToClick
 import io.github.gobinathm.portalistv.core.designsystem.theme.Spacing
+import io.github.gobinathm.portalistv.core.model.MY_LIST_CATEGORY
 import io.github.gobinathm.portalistv.core.model.VodItem
 import io.github.gobinathm.portalistv.core.model.WatchProgress
 import kotlinx.coroutines.delay
@@ -59,10 +61,9 @@ class VodHomeActions(
     val onOpen: (VodItem) -> Unit,
     /** A movie or episode from Continue watching: play it from where it stopped. */
     val onResume: (WatchProgress) -> Unit,
-    val onMyList: () -> Unit,
     val onAllCategories: () -> Unit,
     val onSearch: (String) -> Unit,
-    /** Everything a row stands for. */
+    /** Everything in a row's category. */
     val onSeeAll: (VodRowSource) -> Unit,
 )
 
@@ -133,7 +134,6 @@ private fun PageHeader(actions: VodHomeActions, searchFocus: FocusRequester) {
         horizontalArrangement = Arrangement.spacedBy(Spacing.m),
     ) {
         HeaderButton(stringResource(R.string.vod_search), Modifier.focusRequester(searchFocus)) { searching = true }
-        HeaderButton(stringResource(R.string.vod_my_list), onClick = actions.onMyList)
         HeaderButton(stringResource(R.string.vod_all_categories), onClick = actions.onAllCategories)
     }
     if (searching) {
@@ -212,19 +212,24 @@ private fun Rows(
     actions: VodRowActions,
     searchFocus: FocusRequester,
 ) {
-    val listState = rememberLazyListState()
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = state.startIndex)
     val scope = rememberCoroutineScope()
     // The card focused last, kept while a title's page is open so Back returns to it.
     var lastCard by rememberSaveable { mutableStateOf<String?>(null) }
     var hasFocus by remember { mutableStateOf(false) }
-    val focus = remember { CardFocus(lastCard) { lastCard = it } }
+    val focus = remember { CardFocus(lastCard, state.startRowId) { lastCard = it } }
+    val onStartRow by remember(state.startRowId) { derivedStateOf { isInRow(lastCard, state.startRowId) } }
 
-    // From further down, Back first goes to the top; from there it leaves.
-    BackHandler(enabled = hasFocus && listState.canScrollBackward) {
+    // From further down, Back first goes to the top; from there, or the row the page opened at, it leaves.
+    BackHandler(enabled = hasFocus && !onStartRow && listState.canScrollBackward) {
         searchFocus.requestFocus()
         scope.launch { listState.scrollToItem(0) }
     }
-    if (state.rows.isEmpty() && state.continueWatching.isEmpty()) {
+    val myList = remember(state.myList) {
+        val source = VodRowSource(VodHomeViewModel.MY_LIST_ROW, "", MY_LIST_CATEGORY)
+        VodRow(source, state.myList.take(VodHomeViewModel.ITEMS_PER_ROW))
+    }
+    if (state.rows.isEmpty() && state.continueWatching.isEmpty() && state.myList.isEmpty()) {
         Column(Modifier.padding(horizontal = Spacing.screenHorizontal)) { Hint(stringResource(R.string.vod_none)) }
         LaunchedEffect(Unit) { runCatching { searchFocus.requestFocus() } }
         return
@@ -237,6 +242,9 @@ private fun Rows(
     ) {
         if (state.continueWatching.isNotEmpty()) {
             item(key = CONTINUE_ROW) { ContinueRow(state.continueWatching, imageLoader, actions, focus) }
+        }
+        if (myList.items?.isNotEmpty() == true) {
+            item(key = VodHomeViewModel.MY_LIST_ROW) { TitlesRow(myList, imageLoader, actions, focus) }
         }
         items(state.rows, key = { it.source.id }) { row -> TitlesRow(row, imageLoader, actions, focus) }
     }

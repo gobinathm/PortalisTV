@@ -32,7 +32,9 @@ class ScrollBenchmark {
     /** On Demand's poster grid, all 500+ titles: the budget's reference case. */
     @Test
     fun scrollOnDemandGrid() =
-        measureScroll(openCard = "Filler movies", rowCards = ON_DEMAND_ROW, waitFor = "Filler movie ")
+        measureScroll(openCard = "Filler movies", rowCards = ON_DEMAND_ROW, waitFor = "Filler movie ") {
+            openGrid(waitFor = "Filler movie ")
+        }
 
     /** The TV guide for All channels: each row lays out a timeline of programmes. */
     @Test

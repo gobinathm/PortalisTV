@@ -27,6 +27,7 @@ class BaselineProfileGenerator {
         journeys.open(card = "All channels", rowCards = LIVE_ROW, waitFor = "Filler")
         journeys.scroll()
         journeys.open(card = "Filler movies", rowCards = ON_DEMAND_ROW, waitFor = "Filler movie ")
+        journeys.openGrid(waitFor = "Filler movie ")
         journeys.scroll()
     }
 }

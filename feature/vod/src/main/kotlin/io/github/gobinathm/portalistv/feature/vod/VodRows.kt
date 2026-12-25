@@ -7,26 +7,36 @@ import io.github.gobinathm.portalistv.core.model.MY_LIST_CATEGORY
 import io.github.gobinathm.portalistv.core.model.VodCategory
 import io.github.gobinathm.portalistv.core.model.groupCategories
 
-private fun CategoryNode<VodCategory>.toRow(): VodRowSource = when (this) {
-    is CategoryNode.Single -> VodRowSource("cat:${item.id}", item.title, listOf(item.id), groupKey = null)
-    is CategoryNode.Group -> VodRowSource("group:$key", title, children.map { it.item.id }, key)
+private val CategoryNode<VodCategory>.watchedId: String
+    get() = when (this) {
+        is CategoryNode.Single -> "cat:${item.id}"
+        is CategoryNode.Group -> "group:$key"
+    }
+
+private fun CategoryNode<VodCategory>.toRows(): List<VodRowSource> = when (this) {
+    is CategoryNode.Single -> listOf(item.toRow(groupKey = null, watchedId))
+    is CategoryNode.Group -> children.map { it.item.toRow(key, watchedId) }
 }
+
+private fun VodCategory.toRow(groupKey: String?, watchedId: String) =
+    VodRowSource(id = "cat:$id", title = title, categoryId = id, groupKey = groupKey, watchedId = watchedId)
 
 private fun List<VodCategory>.fromPortal() = filter { it.id != ALL_CATEGORIES && it.id != MY_LIST_CATEGORY }
 
 /**
- * The rows for [categories]: those in [recentIds] (watched lately, most recent first), then the
- * rest in the portal's order. Adult categories are left out; they open from All categories, with the PIN.
+ * A row for each of [categories], a language's together: first the languages in [recentIds] (watched
+ * lately, most recent first), then the rest in the portal's order. Adult categories are left out;
+ * they open from All categories, with the PIN.
  */
-internal fun categoryRows(categories: List<VodCategory>, recentIds: List<String>): List<VodRowSource> {
-    val rows = groupCategories(categories.fromPortal().filter { !it.adult }) { it.title }.map { it.toRow() }
-    // The sort is stable, so rows not watched lately keep their order.
-    return rows.sortedBy { row -> recentIds.indexOf(row.id).takeIf { it >= 0 } ?: Int.MAX_VALUE }
-}
+internal fun categoryRows(categories: List<VodCategory>, recentIds: List<String>): List<VodRowSource> =
+    groupCategories(categories.fromPortal().filter { !it.adult }) { it.title }
+        // The sort is stable, so languages not watched lately keep their order.
+        .sortedBy { node -> recentIds.indexOf(node.watchedId).takeIf { it >= 0 } ?: Int.MAX_VALUE }
+        .flatMap { it.toRows() }
 
-/** The id of the row [categoryId] shows in, or null for adult and special categories. */
-internal fun rowIdOf(categories: List<VodCategory>, categoryId: String): String? =
-    categoryRows(categories, emptyList()).firstOrNull { categoryId in it.categoryIds }?.id
+/** The row of [categoryId], or null for adult and special categories. */
+internal fun rowOf(categories: List<VodCategory>, categoryId: String): VodRowSource? =
+    categoryRows(categories, emptyList()).firstOrNull { it.categoryId == categoryId }
 
 private fun groupNode(categories: List<VodCategory>, groupKey: String): CategoryNode.Group<VodCategory>? =
     groupCategories(categories.fromPortal()) { it.title }

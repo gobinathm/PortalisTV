@@ -83,7 +83,9 @@ class VodBrowseViewModel @Inject constructor(
     private val groupKey: String? = savedStateHandle[ARG_GROUP_KEY]
     private val initialSearch: String = savedStateHandle[ARG_SEARCH] ?: ""
     private val initialCategoryId: String =
-        if (groupKey != null) WHOLE_GROUP else savedStateHandle[ARG_CATEGORY_ID] ?: ALL_CATEGORIES
+        (savedStateHandle[ARG_CATEGORY_ID] ?: ALL_CATEGORIES)
+            // A language opens whole unless one of its categories was asked for.
+            .let { if (groupKey != null && it == ALL_CATEGORIES) WHOLE_GROUP else it }
 
     private val _state = MutableStateFlow(
         VodBrowseUiState(
@@ -285,13 +287,13 @@ class VodBrowseViewModel @Inject constructor(
                 // A page can be all adult items, so keep going until something new shows or the list ends.
                 // A page of a whole language is already a page of several categories.
                 val batch = if (start.loadedPages == 0 || start.categoryId == WHOLE_GROUP) 1 else PAGES_PER_LOAD
-                val rowId = rowOf(start.categoryId)
+                val watchedId = watchedIdOf(start.categoryId)
                 var pages = start
                 var fetched = 0
                 do {
                     val result = loadPage(contentSource, pages, filter)
                     val items = result.items.filter { showAdult || !it.adult }
-                    seen.remember(items, rowId)
+                    seen.remember(items, watchedId)
                     pages = pages.append(pages.nextPage, items, result.pageCount, result.totalItems) { it.id }
                     fetched++
                 } while (!pages.complete && (fetched < batch || pages.items.size == start.items.size))
@@ -320,10 +322,10 @@ class VodBrowseViewModel @Inject constructor(
     /** A whole language leaves its adult categories out; those open on their own, with the PIN. */
     private fun openMembers(): List<String> = _state.value.members.map { it.item }.filter { !it.adult }.map { it.id }
 
-    /** The On Demand row the titles of [categoryId] belong to, if any. */
-    private fun rowOf(categoryId: String): String? {
+    /** What watching a title of [categoryId] is remembered as, if anything. */
+    private fun watchedIdOf(categoryId: String): String? {
         val inRow = if (categoryId == WHOLE_GROUP) openMembers().firstOrNull() else categoryId
-        return inRow?.let { rowIdOf(_state.value.categories, it) }
+        return inRow?.let { rowOf(_state.value.categories, it)?.watchedId }
     }
 
     companion object {
