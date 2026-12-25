@@ -1,57 +1,51 @@
 package io.github.gobinathm.portalistv.feature.home
 
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
+import io.github.gobinathm.portalistv.core.designsystem.component.ReturnFocus
 
 /**
- * Where Home's focus goes: back to the card it was on, [returnTo], when coming back from another
- * screen, otherwise to the first card.
+ * Where focus goes on Home: back to the card opened last, or to the first card of the first row. Rows
+ * that load later may take it over, but only until the user presses a key; then it stays put.
  */
-internal class HomeFocus(val returnTo: String?, private val onFocused: (String) -> Unit) {
+internal class HomeFocus(val returning: ReturnFocus) {
+    /** For the first card of the first row, or the error's first button. */
     val first = FocusRequester()
-    val previous = FocusRequester()
-    private var returned = false
 
-    /** The card with focus, or the one it is going back to. */
-    var current: String? = returnTo
+    /** Nobody has moved around the rows yet, so the focus can still go to a better place. */
+    var mayMove = true
         private set
 
-    fun onCardFocused(key: String) {
-        if (key == returnTo) returned = true
-        current = key
-        onFocused(key)
+    fun onKey(contentShown: Boolean) {
+        if (contentShown) mayMove = false
     }
 
-    /**
-     * Asked again as rows load and the first one changes; once back on the old card, focus stays.
-     * A card that isn't on screen can't take focus, so its row scrolls to it first, which can take a
-     * few frames, and [scrollToTop] brings up the first card.
-     */
-    suspend fun request(scrollToTop: suspend () -> Unit) {
-        if (returned) return
-        if (returnTo != null) {
-            var frames = 0
-            while (!returned && frames++ < MAX_FRAMES) {
-                withFrameNanos { }
-                runCatching { previous.requestFocus() }
-            }
-            if (returned) return
-            // The card is gone, e.g. a finished movie off Continue Watching.
-            scrollToTop()
-        }
-        runCatching { first.requestFocus() }
+    /** Connecting again: what loads next takes the focus, as on a first visit. */
+    fun startOver() {
+        mayMove = true
+        returning.forget()
     }
 
-    private companion object {
-        const val MAX_FRAMES = 10
+    /** [action], after [startOver]. */
+    fun startingOver(action: () -> Unit): () -> Unit = {
+        startOver()
+        action()
+    }
+
+    suspend fun place(list: LazyListState) {
+        if (!mayMove || returning.restore()) return
+        // The card opened last is gone; the first one may have been scrolled away.
+        if (returning.pending) list.scrollToItem(0)
+        // Lets a row that just appeared be laid out; focusing it before that fails.
+        withFrameNanos { }
+        if (mayMove) runCatching { first.requestFocus() }
     }
 }
 
-/** For the card [key]; [isFirst] when it is the first one on the screen. */
-internal fun Modifier.homeFocus(focus: HomeFocus, key: String, isFirst: Boolean): Modifier = this
-    .then(if (isFirst) Modifier.focusRequester(focus.first) else Modifier)
-    .then(if (key == focus.returnTo) Modifier.focusRequester(focus.previous) else Modifier)
-    .onFocusChanged { if (it.isFocused) focus.onCardFocused(key) }
+/** Brings the item at [index] on screen, e.g. a channel that moved to the front of Recently watched. */
+internal suspend fun LazyListState.reveal(index: Int) {
+    if (index < 0) return
+    withFrameNanos { }
+    if (layoutInfo.visibleItemsInfo.none { it.index == index }) scrollToItem(index)
+}

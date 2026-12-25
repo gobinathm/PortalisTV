@@ -4,7 +4,7 @@
     <string name="profiles_title">Who\'s watching?</string>
     <string name="profiles_hint">Press OK to open a profile. Hold OK to edit it.</string>
     <string name="profiles_hint_touch">Tap a profile to open it. Touch and hold to edit it.</string>
-    <string name="profiles_empty">Add a profile for your own portal to get started.</string>
+    <string name="profiles_empty">Have your provider\'s portal address and MAC address ready, then add a profile.</string>
     <string name="profiles_add">Add profile</string>
     <string name="profiles_settings">Settings</string>
     <string name="profiles_not_secure">Not secure</string>
@@ -41,21 +41,26 @@
     <string name="editor_ok">OK</string>
     <string name="editor_fix_errors">Fix the highlighted fields to save.</string>
     <string name="editor_save_failed">The profile couldn\'t be saved.</string>
+    <string name="editor_advanced_show">Show advanced settings</string>
+    <string name="editor_advanced_hide">Hide advanced settings</string>
+    <string name="editor_advanced_hint">Box model, serial number, proxy, player and more. Most portals don\'t need them.</string>
+    <string name="editor_unsaved">Save your changes?</string>
+    <string name="editor_keep_editing">Keep editing</string>
+    <string name="editor_discard">Leave without saving</string>
+    <string name="editor_http_confirm">This address starts with http://, so your MAC address, login and password are sent unencrypted. Use it anyway?</string>
+    <string name="editor_http_allow">Use it</string>
     <string name="editor_not_set">Not set</string>
     <string name="editor_hidden">••••••</string>
     <string name="editor_device_default">Device default</string>
     <string name="editor_custom">Custom</string>
     <string name="editor_default">Default</string>
-    <string name="editor_portal_default">Portal default</string>
 
-    <string name="section_general">General</string>
     <string name="section_portal">Portal</string>
     <string name="section_proxy">Proxy</string>
     <string name="section_device">Device identity</string>
     <string name="section_device_ids">Device ID</string>
     <string name="section_firmware">Custom firmware</string>
     <string name="section_hardware">Hardware</string>
-    <string name="section_compatibility">Compatibility</string>
     <string name="section_playback">Playback</string>
 
     <string name="field_name">Name</string>
@@ -78,6 +83,7 @@
     <string name="field_custom_user_agent">Custom user agent</string>
     <string name="field_resolution">Display resolution</string>
     <string name="field_mac">MAC address</string>
+    <string name="field_mac_made_up">Made up by this app. Register it with your provider, or enter the one from your box.</string>
     <string name="field_mac_generate">Generate a random MAC address</string>
     <string name="field_mac_generate_hint">Your provider must register the new address.</string>
     <string name="field_serial">Serial number</string>
@@ -97,25 +103,16 @@
     <string name="field_image_date">Image date</string>
     <string name="field_hardware_vendor">Hardware vendor</string>
     <string name="field_hardware_version">Hardware version</string>
-    <string name="field_ministra_mode">Ministra compatibility mode</string>
-    <string name="field_emulator_detection">Let the portal detect an emulator</string>
     <string name="field_player">Player</string>
     <string name="field_player_vlc">Built-in (VLC)</string>
     <string name="field_player_external">External app</string>
-    <string name="field_udpxy_enabled">Use UDPXY</string>
-    <string name="field_udpxy_url">UDPXY URL</string>
-    <string name="field_udpxy_protocol">Multicast protocol</string>
-    <string name="field_external_key_back">External player sends Back</string>
-    <string name="field_external_key_exit">External player sends Exit</string>
-    <string name="field_external_key_ok">External player sends OK</string>
 
     <string name="error_name_required">Enter a name.</string>
     <string name="error_url_required">Enter the portal URL.</string>
     <string name="error_url_invalid">Enter a full http:// or https:// address.</string>
-    <string name="error_url_insecure">This is a plain HTTP address. Turn on \"Allow insecure HTTP\" to use it.</string>
+    <string name="error_url_insecure">This address isn\'t secure (http://). Open it and confirm to use it anyway.</string>
     <string name="error_mac_invalid">Use the format 00:1A:79:12:34:56.</string>
     <string name="error_proxy_host_required">Enter the proxy host.</string>
     <string name="error_proxy_port_invalid">Enter a port from 1 to 65535.</string>
-    <string name="error_udpxy_url_invalid">Enter a full http:// address.</string>
     <string name="profiles_opens_at_start">Opens at start</string>
 </resources>

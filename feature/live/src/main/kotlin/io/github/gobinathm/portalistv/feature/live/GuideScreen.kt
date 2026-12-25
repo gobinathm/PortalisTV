@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -116,6 +117,10 @@ fun GuideScreen(
         GuideHeader(state, glide, timeFormat, shown)
         val listState = rememberLazyListState(cacheWindow = remember { rowsAhead() })
         val firstFocus = remember { FocusRequester() }
+        // Back from the player: the channel that was played. Otherwise the first one.
+        val focusChannel = remember(state.channels.isNotEmpty()) {
+            (state.channels.firstOrNull { it.id == startChannel } ?: state.channels.firstOrNull())?.id
+        }
         // Every row's timeline has the same width, so it's measured once here: a BoxWithConstraints
         // in each row would compose every row twice while scrolling.
         BoxWithConstraints(
@@ -126,19 +131,13 @@ fun GuideScreen(
             },
         ) {
             val timelineWidth = maxWidth - Spacing.screenHorizontal * 2 - ChannelColumnWidth
-            val density = LocalDensity.current
-            val scale = remember(timelineWidth, density) {
-                TimelineScale(
-                    dpPerMs = timelineWidth / GUIDE_SPAN_MS.toFloat(),
-                    pxPerMs = with(density) { timelineWidth.toPx() } / GUIDE_SPAN_MS,
-                )
-            }
+            val scale = rememberTimelineScale(timelineWidth)
             LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(horizontal = Spacing.screenHorizontal, vertical = Spacing.s),
                 verticalArrangement = Arrangement.spacedBy(Spacing.xs),
             ) {
-                itemsIndexed(state.channels, key = { _, channel -> channel.id }) { index, channel ->
+                items(state.channels, key = { it.id }) { channel ->
                     GuideRow(
                         channel = channel,
                         programmes = state.guide[channel.id].orEmpty(),
@@ -146,9 +145,7 @@ fun GuideScreen(
                         scale = scale,
                         nowMillis = state.nowMillis,
                         imageLoader = imageLoader,
-                        firstFocus = firstFocus.takeIf {
-                            if (startChannel == null) index == 0 else channel.id == startChannel
-                        },
+                        firstFocus = firstFocus.takeIf { channel.id == focusChannel },
                         firstFocusAt = startMillis,
                         onFocusBlock = { block ->
                             focusedChannel = channel.id
@@ -170,9 +167,7 @@ fun GuideScreen(
             }
             ReportVisible(listState, viewModel::onVisible)
         }
-        LaunchedEffect(state.channels.isNotEmpty()) {
-            if (state.channels.isNotEmpty()) runCatching { firstFocus.requestFocus() }
-        }
+        FocusOnceShown(firstFocus, shown = state.channels.isNotEmpty())
     }
 }
 
@@ -198,6 +193,16 @@ private fun Modifier.swipeTimeline(onSwipe: (widths: Float) -> Unit): Modifier =
 
 private operator fun Programme.contains(millis: Long) = millis in startMillis until endMillis
 
+@Composable
+private fun FocusOnceShown(focus: FocusRequester, shown: Boolean) {
+    LaunchedEffect(shown) {
+        if (!shown) return@LaunchedEffect
+        // The rows are laid out a frame later; focusing one before that fails.
+        withFrameNanos { }
+        runCatching { focus.requestFocus() }
+    }
+}
+
 /**
  * Where the timeline is: [target] is where it is going, and the glide towards it is applied when
  * drawing ([glide]), so rows are laid out once per target instead of on every frame.
@@ -209,6 +214,17 @@ internal class Glide(val origin: Long, val target: Long, private val shownOffset
 
 /** How wide a millisecond of the timeline is. */
 private class TimelineScale(val dpPerMs: Dp, val pxPerMs: Float)
+
+@Composable
+private fun rememberTimelineScale(timelineWidth: Dp): TimelineScale {
+    val density = LocalDensity.current
+    return remember(timelineWidth, density) {
+        TimelineScale(
+            dpPerMs = timelineWidth / GUIDE_SPAN_MS.toFloat(),
+            pxPerMs = with(density) { timelineWidth.toPx() } / GUIDE_SPAN_MS,
+        )
+    }
+}
 
 /** Shifts content laid out relative to [Glide.target] to where the timeline is shown right now. */
 internal fun Modifier.glide(glide: Glide, pxPerMs: Float): Modifier = graphicsLayer {

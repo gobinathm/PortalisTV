@@ -120,6 +120,10 @@ class PlayerViewModel @Inject constructor(
     private var source: ContentSource? = null
     private var lineup: ChannelLineup? = null
     private var tuneJob: Job? = null
+    private var loadJob: Job? = null
+
+    /** The movie or episode has played, so there is a position worth going back to. */
+    private var started = false
     private var numberJob: Job? = null
     private var progressJob: Job? = null
     private var scrubJob: Job? = null
@@ -136,14 +140,31 @@ class PlayerViewModel @Inject constructor(
         private set
 
     init {
-        viewModelScope.launch {
-            val profile = repository.get(profileId) ?: return@launch
+        load()
+    }
+
+    /** Reads the profile and its lineup, then starts what was asked for. */
+    private fun load() {
+        loadJob?.cancel()
+        _state.update { it.copy(resolving = true, linkFailed = false) }
+        loadJob = viewModelScope.launch {
+            val profile = repository.get(profileId)
+            if (profile == null) {
+                _state.update { it.copy(resolving = false, linkFailed = true) }
+                return@launch
+            }
             val appSettings = settings.settings.first()
             keyBindings = appSettings.keyBindings
             val external = profile.playback.engine == PlayerEngine.EXTERNAL
-            if (!external) _player.value = playerFactory.create(appSettings.player)
+            if (!external && _player.value == null) _player.value = playerFactory.create(appSettings.player)
             _state.update { it.copy(pictureInPicture = appSettings.pictureInPicture && !external) }
-            val contentSource = sources.forProfile(profile)
+            val contentSource = try {
+                sources.forProfile(profile)
+            } catch (e: IOException) {
+                Log.w(TAG, e) { "The portal's address can't be used" }
+                _state.update { it.copy(resolving = false, linkFailed = true) }
+                return@launch
+            }
             source = contentSource
             if (vod != null) {
                 playVod(vod, resume = !vod.startOver)
@@ -153,6 +174,18 @@ class PlayerViewModel @Inject constructor(
             val start = runCatching { channels.load(page) }.getOrDefault(emptyList())
             start.firstOrNull { it.id == channelId }?.let(::tune)
                 ?: _state.update { it.copy(resolving = false, linkFailed = true) }
+        }
+    }
+
+    /** Asks the portal for a fresh link after a failure, starting over if nothing was loaded yet. */
+    fun retry() {
+        val request = vod
+        val channel = _state.value.channel
+        when {
+            source == null -> load()
+            request != null -> playVod(request, resume = resumeOnRetry(request.startOver, started))
+            channel != null -> tune(channel)
+            else -> load()
         }
     }
 
@@ -316,6 +349,7 @@ class PlayerViewModel @Inject constructor(
         // Nothing to keep before the stream has started, or for live TV.
         val playback = _player.value?.state?.value?.takeIf { it.durationMs > 0 && it.positionMs > 0 }
         if (request == null || playback == null) return
+        started = true
         if (request.isCatchup) {
             // Only for coming back to the app: the portal deletes it in a few days, so it isn't listed on Home.
             catchupPositionMs = playback.positionMs

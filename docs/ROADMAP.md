@@ -71,6 +71,11 @@ Foundation first: no user-facing feature is built until security, storage, CI an
 ## Later (TODO)
 No version assigned yet unless noted.
 - [ ] **Signed release APKs** on GitHub Releases: per-ABI APKs, SHA-256 checksums, build attestations, published signing-certificate fingerprint, Obtainium support. Requires developer registration where Android developer verification is enforced.
+- [ ] **Bring back the hidden profile settings, each once it works.** They were shown but did nothing, so the profile form no longer has them. Profiles and backups still keep their values, so a switch someone turned on earlier takes effect as soon as the code reads it; decide then whether to reset it.
+  - [ ] UDPXY: switch, address and multicast protocol (3 settings). Check the address again when saving, and add UDPXY back to README.md
+  - [ ] External player: which keys it sends back, Back, Exit and OK (3 settings)
+  - [ ] Ministra compatibility mode
+  - [ ] "Let the portal detect an emulator"
 - [ ] Optional, off-by-default "new version available" check that only notifies; comes with release APKs
 - [ ] Android TV home-screen channels
 - [ ] Remote control from a phone (pairing code and TLS)

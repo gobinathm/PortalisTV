@@ -68,19 +68,43 @@ data class HomeUiState(
      * empty without on-demand.
      */
     val vodCategories: List<VodCategory> = emptyList(),
+    /** On demand couldn't be loaded; [HomeViewModel.retryOnDemand] tries again, while [vodRetrying]. */
+    val vodFailed: Boolean = false,
+    val vodRetrying: Boolean = false,
+    /** A title just taken off Continue watching, which can still be put back. */
+    val removed: RemovedProgress? = null,
     /** How many titles are on My list. */
     val myListCount: Int = 0,
     /** The rows to show, in order, as chosen in Settings. */
     val rows: List<HomeRow> = HomeRow.entries,
     val error: ConnectionError? = null,
     val portalMessage: String? = null,
-)
+    /** The profile was deleted, so there is nothing to show here. */
+    val profileGone: Boolean = false,
+) {
+    /** Continue watching as shown: with the title just removed still in its place. */
+    val continueRow: List<WatchProgress> get() = continueWatching.withRemoved(removed)
+
+    fun isRemoved(progress: WatchProgress): Boolean =
+        removed?.undone == false && removed.progress.playback.itemId == progress.playback.itemId
+
+    fun hasContent(row: HomeRow): Boolean = when (row) {
+        HomeRow.CONTINUE_WATCHING -> continueRow.isNotEmpty()
+        HomeRow.FAVORITES -> homeFavorites.isNotEmpty()
+        HomeRow.RECENT_CHANNELS -> recentChannels.isNotEmpty()
+        HomeRow.LIVE_TV -> categories.isNotEmpty()
+        HomeRow.ON_DEMAND -> vodCategories.isNotEmpty()
+    }
+
+    /** Rows with content, and On demand when it failed: it says so and offers to try again. */
+    fun isShown(row: HomeRow): Boolean = hasContent(row) || (row == HomeRow.ON_DEMAND && vodFailed)
+}
 
 data class CategoryPreview(val category: LiveCategory, val channels: List<LiveChannel>)
 
 /** The selected profile's home: what to continue watching, favorite channels, and the categories. */
 @HiltViewModel
-@Suppress("LongParameterList") // Injected collaborators; each is a separate concern.
+@Suppress("LongParameterList", "TooManyFunctions") // Collaborators and screen actions, each separate.
 class HomeViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: ProfileRepository,
@@ -149,10 +173,14 @@ class HomeViewModel @Inject constructor(
     }
 
     fun retry() {
-        _state.update { it.copy(connecting = true, error = null, portalMessage = null) }
+        _state.update { it.copy(connecting = true, error = null, portalMessage = null, vodFailed = false) }
         viewModelScope.launch {
             try {
-                val profile = repository.get(profileId) ?: return@launch
+                val profile = repository.get(profileId)
+                if (profile == null) {
+                    _state.update { it.copy(connecting = false, profileGone = true) }
+                    return@launch
+                }
                 _imageLoader.value = images.loader(profile)
                 showAdult = settings.settings.first().showAdultContent
                 _state.update {
@@ -186,16 +214,23 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    /** On demand is optional: a portal without it, or a failure here, just takes the row away again. */
+    fun retryOnDemand() {
+        val contentSource = source ?: return
+        if (_state.value.vodRetrying) return
+        _state.update { it.copy(vodRetrying = true) }
+        viewModelScope.launch { loadVodCategories(contentSource) }
+    }
+
+    /** On demand is optional: a portal without it gets no row, and a failure here leaves the rest working. */
     private suspend fun loadVodCategories(source: ContentSource) {
         val categories = try {
             source.vodCategories().filter { showAdult || !it.adult }
         } catch (e: IOException) {
             Log.w(TAG, e) { "On-demand categories could not be loaded" }
-            _state.update { it.vodUnavailable() }
+            _state.update { it.vodUnavailable().copy(vodFailed = true, vodRetrying = false) }
             return
         }
-        _state.update { it.vodLoaded(categories) }
+        _state.update { it.vodLoaded(categories).copy(vodFailed = false, vodRetrying = false) }
     }
 
     /** Shows the first page of [category]'s channels under the categories. */
@@ -236,10 +271,28 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    /** Takes a movie or series off Continue Watching; its saved position goes too. */
+    /** Takes a movie or series off Continue Watching; its saved position goes too, unless it's undone. */
     fun removeFromContinueWatching(progress: WatchProgress) {
-        viewModelScope.launch { watchProgress.forget(profileId, progress.playback.itemId) }
+        val itemId = progress.playback.itemId
+        viewModelScope.launch {
+            val saved = watchProgress.forItem(profileId, itemId).first()
+            _state.update { state ->
+                val index = state.continueRow.indexOfFirst { it.playback.itemId == itemId }
+                state.copy(removed = RemovedProgress(progress, index, saved))
+            }
+            watchProgress.forget(profileId, itemId)
+        }
     }
+
+    /** Puts the title just removed back, with every position it had. */
+    fun undoRemove() {
+        val removed = _state.value.removed ?: return
+        _state.update { it.copy(removed = removed.copy(undone = true)) }
+        viewModelScope.launch { removed.saved.forEach { watchProgress.save(profileId, it) } }
+    }
+
+    /** The user moved on from the title removed: its card can go. */
+    fun finishRemoval() = _state.update { it.copy(removed = null) }
 
     companion object {
         /** Navigation argument with the id of the profile to open. */

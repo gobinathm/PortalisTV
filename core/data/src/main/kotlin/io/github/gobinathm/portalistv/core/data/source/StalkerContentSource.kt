@@ -64,6 +64,11 @@ internal class StalkerContentSource(
         PagedResult(result.items.map { it.toLive(bundled) }, result.totalItems, result.pageCount)
     }
 
+    override suspend fun allChannels(): List<LiveChannel> = mapErrors {
+        val bundled = logos.index()
+        client.allChannels().map { it.toLive(bundled) }
+    }
+
     override suspend fun nowNext(channel: LiveChannel): List<Programme> = programmes(channel, size = 2)
 
     // Portals without a per-day guide still answer the short guide for many hours ahead.
