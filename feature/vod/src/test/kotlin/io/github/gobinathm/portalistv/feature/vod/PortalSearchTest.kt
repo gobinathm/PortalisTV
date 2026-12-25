@@ -51,6 +51,20 @@ class PortalSearchTest {
     }
 
     @Test
+    fun `goes through the channels away from the caller's thread, which draws the screen`() = runTest {
+        val used = mutableSetOf<Thread>()
+        val channels = object : AbstractList<LiveChannel>() {
+            override val size = 1
+            override fun get(index: Int) = channel("1", "News").also { used += Thread.currentThread() }
+        }
+
+        assertThat(PortalSearch(FakeSource(channels), showAdult = false).channels("news")).hasSize(1)
+
+        assertThat(used).isNotEmpty()
+        assertThat(used).doesNotContain(Thread.currentThread())
+    }
+
+    @Test
     fun `searches every title, reading on past a page with nothing to show`() = runTest {
         val pages = listOf(listOf(title("1", adult = true)), listOf(title("2")), listOf(title("3")))
         val source = FakeSource(pages = pages)
