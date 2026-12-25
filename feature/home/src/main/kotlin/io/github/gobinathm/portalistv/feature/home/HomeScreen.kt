@@ -53,9 +53,9 @@ import io.github.gobinathm.portalistv.core.designsystem.theme.PortalisTheme
 import io.github.gobinathm.portalistv.core.designsystem.theme.Radius
 import io.github.gobinathm.portalistv.core.designsystem.theme.Spacing
 import io.github.gobinathm.portalistv.core.model.ALL_CATEGORIES
+import io.github.gobinathm.portalistv.core.model.CategoryNode
 import io.github.gobinathm.portalistv.core.model.LiveCategory
 import io.github.gobinathm.portalistv.core.model.LiveChannel
-import io.github.gobinathm.portalistv.core.model.MY_LIST_CATEGORY
 import io.github.gobinathm.portalistv.core.model.VodCategory
 import io.github.gobinathm.portalistv.core.model.WatchProgress
 
@@ -72,8 +72,9 @@ class HomeActions(
     val onPlayChannel: (channel: LiveChannel, categoryId: String) -> Unit,
     /** A movie or episode from Continue Watching: play it from where it stopped. */
     val onResume: (WatchProgress) -> Unit,
+    /** The On Demand page ([ALL_CATEGORIES]), My list, or the page at the row holding this category. */
     val onOpenVodCategory: (VodCategory) -> Unit,
-    /** A whole language or theme of on-demand categories, by its group key. */
+    /** A language or theme with adult categories only, by its group key: it has no row on the page. */
     val onOpenVodGroup: (groupKey: String) -> Unit,
     /** Looks for channels and titles by name. */
     val onSearch: () -> Unit,
@@ -81,7 +82,16 @@ class HomeActions(
     val onSettings: () -> Unit,
     /** The profile's connection settings, for when they are why the portal can't be reached. */
     val onEditProfile: () -> Unit,
-)
+) {
+    /** A language opens at its row, found by any category in it that isn't adult: those have no row. */
+    internal fun openVod(node: CategoryNode<VodCategory>) = when (node) {
+        is CategoryNode.Single -> onOpenVodCategory(node.item)
+        is CategoryNode.Group -> {
+            val shown = node.children.firstOrNull { !it.item.adult }
+            if (shown == null) onOpenVodGroup(node.key) else onOpenVodCategory(shown.item)
+        }
+    }
+}
 
 /** The selected profile's home: favorite channels, then live TV categories. */
 @Composable
@@ -179,7 +189,7 @@ private fun HomeContent(
             onRetryOnDemand = {
                 // The button goes away once it works; its row's first card takes the focus then.
                 focus.startOver()
-                focus.returning.open("${HomeRow.ON_DEMAND.name}/$MY_LIST_CATEGORY")
+                focus.returning.open("${HomeRow.ON_DEMAND.name}/$ALL_CATEGORIES")
                 onRetryOnDemand()
             },
         )

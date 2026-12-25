@@ -207,7 +207,7 @@ internal fun VodCategoriesRow(
     focus: HomeFocus,
     isFirst: Boolean,
 ) {
-    // My list and Everything first, then the portal's categories grouped.
+    // Browse On Demand and My list first, then the portal's categories grouped.
     val nodes = remember(categories) {
         val (pinned, portal) = categories.partition { it.id == MY_LIST_CATEGORY || it.id == ALL_CATEGORIES }
         pinned.map { CategoryNode.Single(it) } + groupCategories(portal) { it.title }
@@ -230,7 +230,7 @@ internal fun VodCategoriesRow(
             kind = TileKind.ON_DEMAND,
             onClick = {
                 opening()
-                if (node is CategoryNode.Group) actions.onOpenVodGroup(node.key) else actions.onOpenVodCategory(first)
+                actions.openVod(node)
             },
             modifier = modifier,
         )

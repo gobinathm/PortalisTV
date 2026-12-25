@@ -22,5 +22,5 @@ internal fun HomeUiState.vodUnavailable(): HomeUiState =
 private fun vodRow(portal: List<VodCategory>): List<VodCategory> {
     val myList = VodCategory(MY_LIST_CATEGORY, "", adult = false)
     val all = portal.firstOrNull { it.id == ALL_CATEGORIES } ?: VodCategory(ALL_CATEGORIES, "", adult = false)
-    return listOf(myList, all) + portal.filter { it.id != ALL_CATEGORIES }
+    return listOf(all, myList) + portal.filter { it.id != ALL_CATEGORIES }
 }

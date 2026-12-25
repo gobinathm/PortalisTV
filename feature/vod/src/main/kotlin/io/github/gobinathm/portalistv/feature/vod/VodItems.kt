@@ -13,16 +13,16 @@ import javax.inject.Singleton
 class VodItems @Inject constructor() {
     private val items = ConcurrentHashMap<String, VodItem>()
 
-    private val rowIds = ConcurrentHashMap<String, String>()
+    private val watchedIds = ConcurrentHashMap<String, String>()
 
-    /** Keeps [list], and the On Demand row its titles belong to when the list was one row's. */
-    fun remember(list: List<VodItem>, rowId: String? = null) = list.forEach { item ->
+    /** Keeps [list], and what watching its titles is remembered as ([VodRowSource.watchedId]), if known. */
+    fun remember(list: List<VodItem>, watchedId: String? = null) = list.forEach { item ->
         items[item.id] = item
-        if (rowId != null) rowIds[item.id] = rowId
+        if (watchedId != null) watchedIds[item.id] = watchedId
     }
 
-    /** The id of the row a title was seen in, such as its language's. */
-    fun rowIdOf(itemId: String): String? = rowIds[itemId]
+    /** What watching a title is remembered as, such as its language. */
+    fun watchedIdOf(itemId: String): String? = watchedIds[itemId]
 
     operator fun get(id: String): VodItem? = items[id]
 }

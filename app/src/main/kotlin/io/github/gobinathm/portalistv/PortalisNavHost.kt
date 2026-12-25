@@ -21,6 +21,7 @@ import io.github.gobinathm.portalistv.core.model.LiveChannel
 import io.github.gobinathm.portalistv.core.model.MY_LIST_CATEGORY
 import io.github.gobinathm.portalistv.core.model.Programme
 import io.github.gobinathm.portalistv.core.model.RECENT_CATEGORY
+import io.github.gobinathm.portalistv.core.model.VodCategory
 import io.github.gobinathm.portalistv.core.model.WatchProgress
 import io.github.gobinathm.portalistv.feature.home.HomeActions
 import io.github.gobinathm.portalistv.feature.home.HomeScreen
@@ -66,12 +67,13 @@ private data class HomeRoute(val profileId: Long)
 @Serializable
 private data class LiveRoute(val profileId: Long, val categoryId: String = ALL_CATEGORIES)
 
-/** The On Demand page. Names match VodHomeViewModel's args. */
+/** The On Demand page, at the row holding [startCategoryId] if given. Names match VodHomeViewModel's args. */
 @Serializable
-private data class VodHomeRoute(val profileId: Long)
+private data class VodHomeRoute(val profileId: Long, val startCategoryId: String? = null)
 
 /**
- * On demand opened at [categoryId], or showing one language ([groupKey]) or the results of [search].
+ * On demand opened at [categoryId], among its language's categories if [groupKey] is given (all of them
+ * without a category), or showing the results of [search].
  * Names match VodBrowseViewModel's args.
  */
 @Serializable
@@ -215,9 +217,11 @@ fun PortalisNavHost() {
     }
 }
 
-/** Everything opens the On Demand page, whose rows cover all of it; any other category opens its posters. */
-private fun NavController.openVodCategory(profileId: Long, categoryId: String) {
-    if (categoryId == ALL_CATEGORIES) navigate(VodHomeRoute(profileId)) else navigate(VodRoute(profileId, categoryId))
+/** The On Demand page, at [category]'s row. My list and adult categories have none and open their posters. */
+private fun NavController.openVodCategory(profileId: Long, category: VodCategory) = when {
+    category.id == ALL_CATEGORIES -> navigate(VodHomeRoute(profileId))
+    category.id == MY_LIST_CATEGORY || category.adult -> navigate(VodRoute(profileId, category.id))
+    else -> navigate(VodHomeRoute(profileId, startCategoryId = category.id))
 }
 
 private fun NavGraphBuilder.home(navController: NavController) {
@@ -240,7 +244,7 @@ private fun NavGraphBuilder.home(navController: NavController) {
                     navController.navigate(PlayerRoute(profileId, categoryId, page = 1, channelId = channel.id))
                 },
                 onResume = { progress -> navController.navigate(progress.toRoute(profileId)) },
-                onOpenVodCategory = { category -> navController.openVodCategory(profileId, category.id) },
+                onOpenVodCategory = { category -> navController.openVodCategory(profileId, category) },
                 onOpenVodGroup = { key -> navController.navigate(VodRoute(profileId, groupKey = key)) },
                 onSearch = { navController.navigate(SearchRoute(profileId)) },
                 onSwitchProfile = { navController.popBackStack() },
@@ -286,12 +290,9 @@ private fun NavGraphBuilder.onDemand(navController: NavController) {
             VodHomeActions(
                 onOpen = { item -> navController.navigate(VodDetailRoute(profileId, item.id)) },
                 onResume = { progress -> navController.navigate(progress.toRoute(profileId)) },
-                onMyList = { navController.navigate(VodRoute(profileId, MY_LIST_CATEGORY)) },
                 onAllCategories = { navController.navigate(VodRoute(profileId)) },
                 onSearch = { text -> navController.navigate(VodRoute(profileId, search = text)) },
-                onSeeAll = { row ->
-                    navController.navigate(VodRoute(profileId, row.categoryIds.first(), groupKey = row.groupKey))
-                },
+                onSeeAll = { row -> navController.navigate(VodRoute(profileId, row.categoryId, row.groupKey)) },
             ),
         )
     }

@@ -14,8 +14,7 @@ class VodRowStateTest {
 
     @Test
     fun `the row starts with the tiles that need no portal, and the categories join behind them`() {
-        assertThat(loading.ids()).hasSize(2)
-        assertThat(loading.ids()).containsExactly(MY_LIST_CATEGORY, ALL_CATEGORIES)
+        assertThat(loading.ids()).containsExactly(ALL_CATEGORIES, MY_LIST_CATEGORY).inOrder()
         assertThat(loading.vodLoaded(listOf(hindi)).ids()).isEqualTo(loading.ids() + "7")
     }
 

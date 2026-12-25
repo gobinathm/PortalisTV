@@ -18,33 +18,36 @@ class VodRowsTest {
     )
 
     @Test
-    fun `one row per language and per category on its own, in the portal's order`() {
-        val rows = categoryRows(categories, recentIds = emptyList())
-        assertThat(rows.map { it.id }).containsExactly("group:HINDI", "cat:3", "group:TAMIL").inOrder()
-        assertThat(rows.map { it.title }).containsExactly("HINDI", "Kids", "TAMIL").inOrder()
+    fun `one row per category, a language's together, in the portal's order`() {
+        val spread = categories + VodCategory("8", "HINDI KIDS", adult = false)
+        val rows = categoryRows(spread, recentIds = emptyList())
+        assertThat(rows.map { it.categoryId }).containsExactly("1", "2", "8", "3", "4", "5").inOrder()
+        assertThat(rows.map { it.title }.take(2)).containsExactly("HINDI MOVIES", "HINDI SERIES").inOrder()
         assertThat(rows.last().groupKey).isEqualTo("TAMIL")
-        assertThat(rows[1].groupKey).isNull()
+        assertThat(rows.first { it.categoryId == "3" }.groupKey).isNull()
+        assertThat(rows.map { it.id }).containsNoDuplicates()
     }
 
     @Test
-    fun `adult categories get no row and join none`() {
+    fun `adult categories get no row`() {
         val rows = categoryRows(categories, recentIds = listOf("cat:7"))
-        assertThat(rows.flatMap { it.categoryIds }).containsExactly("1", "2", "3", "4", "5").inOrder()
+        assertThat(rows.map { it.categoryId }).containsExactly("1", "2", "3", "4", "5").inOrder()
         assertThat(categoryRows(categories.filter { it.adult }, emptyList())).isEmpty()
     }
 
     @Test
-    fun `rows watched lately come first, most recent first, and gone ones are ignored`() {
+    fun `languages watched lately come first, most recent first, and gone ones are ignored`() {
         val rows = categoryRows(categories, recentIds = listOf("group:TAMIL", "group:GONE", "cat:3"))
-        assertThat(rows.map { it.id }).containsExactly("group:TAMIL", "cat:3", "group:HINDI").inOrder()
+        assertThat(rows.map { it.categoryId }).containsExactly("4", "5", "3", "1", "2").inOrder()
     }
 
     @Test
-    fun `finds the row a category belongs to`() {
-        assertThat(rowIdOf(categories, "5")).isEqualTo("group:TAMIL")
-        assertThat(rowIdOf(categories, "3")).isEqualTo("cat:3")
-        assertThat(rowIdOf(categories, "6")).isNull()
-        assertThat(rowIdOf(categories, ALL_CATEGORIES)).isNull()
+    fun `finds a category's row, and what watching from it is remembered as`() {
+        assertThat(rowOf(categories, "5")?.id).isEqualTo("cat:5")
+        assertThat(rowOf(categories, "5")?.watchedId).isEqualTo("group:TAMIL")
+        assertThat(rowOf(categories, "3")?.watchedId).isEqualTo("cat:3")
+        assertThat(rowOf(categories, "6")).isNull()
+        assertThat(rowOf(categories, ALL_CATEGORIES)).isNull()
     }
 
     @Test
@@ -56,14 +59,14 @@ class VodRowsTest {
     }
 
     @Test
-    fun `remembers which row a title was seen in`() {
+    fun `remembers which language a title was seen in`() {
         val item = vodItem("1")
         val seen = VodItems()
-        seen.remember(listOf(item), rowId = "group:TAMIL")
+        seen.remember(listOf(item), watchedId = "group:TAMIL")
         // Seen again in a list that belongs to no row, such as everything.
         seen.remember(listOf(item))
         assertThat(seen["1"]).isEqualTo(item)
-        assertThat(seen.rowIdOf("1")).isEqualTo("group:TAMIL")
-        assertThat(seen.rowIdOf("2")).isNull()
+        assertThat(seen.watchedIdOf("1")).isEqualTo("group:TAMIL")
+        assertThat(seen.watchedIdOf("2")).isNull()
     }
 }

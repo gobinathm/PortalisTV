@@ -60,22 +60,29 @@ internal class VodRowActions(
 
 /**
  * Which card takes the first focus: the one focused before the page was left ([initial]), else the
- * first card shown. [onFocused] keeps the current one for next time.
+ * first card shown, in [startRow] if given. [onFocused] keeps the current one for next time.
  */
-internal class CardFocus(initial: String?, val onFocused: (String) -> Unit) {
+internal class CardFocus(initial: String?, private val startRow: String? = null, val onFocused: (String) -> Unit) {
     val requester = FocusRequester()
     private var target = initial
 
-    /** Whether the card with this [key] takes the first focus. The first to ask does, if none was left. */
-    fun isFirst(key: String): Boolean = key == (target ?: key.also { target = it })
+    /** Whether this card takes the first focus. The first to ask does, if none was left. */
+    fun isFirst(rowId: String, cardId: String): Boolean {
+        val key = cardKey(rowId, cardId)
+        if (target == null && (startRow == null || rowId == startRow)) target = key
+        return key == target
+    }
 }
 
-private fun Modifier.cardFocus(focus: CardFocus, rowId: String, cardId: String): Modifier {
-    val key = "$rowId/$cardId"
-    return this
-        .then(if (focus.isFirst(key)) Modifier.focusRequester(focus.requester) else Modifier)
-        .onFocusChanged { if (it.isFocused) focus.onFocused(key) }
-}
+private fun cardKey(rowId: String, cardId: String) = "$rowId/$cardId"
+
+/** Whether [card], as [CardFocus] keeps it, is in the row [rowId]. */
+internal fun isInRow(card: String?, rowId: String?): Boolean =
+    rowId != null && card?.startsWith(cardKey(rowId, "")) == true
+
+private fun Modifier.cardFocus(focus: CardFocus, rowId: String, cardId: String): Modifier = this
+    .then(if (focus.isFirst(rowId, cardId)) Modifier.focusRequester(focus.requester) else Modifier)
+    .onFocusChanged { if (it.isFocused) focus.onFocused(cardKey(rowId, cardId)) }
 
 @Composable
 internal fun ContinueRow(
@@ -109,7 +116,7 @@ internal fun ContinueRow(
     }
 }
 
-/** A language's or category's titles, ending in See all; one card says so while it loads or after it failed. */
+/** A category's titles, ending in See all; one card says so while it loads or after it failed. */
 @Composable
 internal fun TitlesRow(row: VodRow, imageLoader: ImageLoader?, actions: VodRowActions, focus: CardFocus) {
     val rowId = row.source.id
@@ -118,7 +125,11 @@ internal fun TitlesRow(row: VodRow, imageLoader: ImageLoader?, actions: VodRowAc
     val loaded by rememberUpdatedState(items != null)
     // Focus was on the loading card when the titles replaced it: hand it to the first of them.
     var waiting by remember { mutableStateOf(false) }
-    val title = if (rowId == VodHomeViewModel.RECENT_ROW) stringResource(R.string.vod_recent) else row.source.title
+    val title = when (rowId) {
+        VodHomeViewModel.RECENT_ROW -> stringResource(R.string.vod_recent)
+        VodHomeViewModel.MY_LIST_ROW -> stringResource(R.string.vod_my_list)
+        else -> row.source.title
+    }
     PosterRow(title) {
         if (items == null) {
             item(key = STATUS_CARD) {
