@@ -77,9 +77,12 @@ jobs:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
       - name: Install Android SDK platform
-        env:
-          SDKMANAGER: sdkmanager${{ runner.os == 'Windows' && '.bat' || '' }}
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/$SDKMANAGER" "platforms;android-37.0" "build-tools;37.0.0" > /dev/null
+        run: |
+          sdk_home="$ANDROID_HOME"
+          if [[ "$RUNNER_OS" == Windows ]]; then sdk_home="$(cygpath -u "$sdk_home")"; fi
+          sdkmanager="$sdk_home/cmdline-tools/latest/bin/sdkmanager"
+          if [[ "$RUNNER_OS" == Windows ]]; then sdkmanager+=.bat; fi
+          yes | "$sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" > /dev/null
 
       - name: Create a signing key
         run: ./scripts/create-signing-key.sh
@@ -89,11 +92,15 @@ jobs:
 
       - name: Check the APKs are signed
         run: |
-          ls app/build/outputs/apk/release/
+          sdk_home="$ANDROID_HOME"
+          if [[ "$RUNNER_OS" == Windows ]]; then sdk_home="$(cygpath -u "$sdk_home")"; fi
+          apksigner="$sdk_home/build-tools/37.0.0/apksigner"
+          if [[ "$RUNNER_OS" == Windows ]]; then apksigner+=.bat; fi
           for abi in arm64-v8a armeabi-v7a universal; do
-            test -f "app/build/outputs/apk/release/app-$abi-release.apk"
+            apk="app/build/outputs/apk/release/app-$abi-release.apk"
+            test -f "$apk"
+            "$apksigner" verify "$apk"
           done
-          ! ls app/build/outputs/apk/release/ | grep -q unsigned
 
       - name: Upload reports
         if: failure()

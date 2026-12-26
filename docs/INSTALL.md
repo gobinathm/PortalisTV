@@ -19,7 +19,7 @@ Portalis TV is not on any app store. You build it on your computer and install i
      yes | sdkmanager --licenses
      sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
      ```
-   Gradle finds the SDK through `ANDROID_HOME`, or through a `local.properties` file in the project folder containing `sdk.dir=/path/to/sdk`.
+   Gradle finds the SDK through `ANDROID_HOME`, or through a `local.properties` file in the project folder containing `sdk.dir=/path/to/sdk`. On Windows, use forward slashes in `sdk.dir` (for example, `C:/Users/you/AppData/Local/Android/Sdk`). The release build needs Android SDK Platform 37.0 and Build Tools 37.0.0; Android Studio installs missing packages when you open the project.
 3. Make sure `adb` is on your `PATH` (`adb version` should print a version). Android Studio and the command-line tools put it in `<sdk>/platform-tools`.
 
 **Windows:** run the commands below in **Git Bash** (installed with [Git for Windows](https://git-scm.com/download/win)) so the signing script works, and use `./gradlew` as shown.
@@ -32,6 +32,8 @@ cd PortalisTV
 ./gradlew :app:assembleRelease
 ```
 The first build downloads Gradle and the libraries and takes several minutes; later builds are much faster. The APKs appear in `app/build/outputs/apk/release/`: `app-arm64-v8a-release.apk` for 64-bit TVs, `app-armeabi-v7a-release.apk` for 32-bit ones, and `app-universal-release.apk`, which works on both but is larger. Many current TVs run 32-bit apps only even on 64-bit chips (the Google TV Streamer is one), so if you are unsure, check with `adb shell getprop ro.product.cpu.abilist` or use the universal APK.
+
+CI also follows these build commands on Linux and Windows using a new signing key for each run. Its first run has not happened yet; check that both systems install the SDK packages, build all three APKs, and verify their signatures.
 
 If the file names end in `-unsigned.apk` instead, the signing key is missing: run `./scripts/create-signing-key.sh` and build again. Unsigned APKs cannot be installed.
 
