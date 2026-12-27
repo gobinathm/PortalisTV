@@ -82,6 +82,8 @@ jobs:
           if [[ "$RUNNER_OS" == Windows ]]; then sdk_home="$(cygpath -u "$sdk_home")"; fi
           sdkmanager="$sdk_home/cmdline-tools/latest/bin/sdkmanager"
           if [[ "$RUNNER_OS" == Windows ]]; then sdkmanager+=.bat; fi
+          # sdkmanager finishing first ends `yes` with an error; only sdkmanager's own result counts.
+          set +o pipefail
           yes | "$sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" > /dev/null
 
       - name: Create a signing key

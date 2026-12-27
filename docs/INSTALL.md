@@ -33,8 +33,6 @@ cd PortalisTV
 ```
 The first build downloads Gradle and the libraries and takes several minutes; later builds are much faster. The APKs appear in `app/build/outputs/apk/release/`: `app-arm64-v8a-release.apk` for 64-bit TVs, `app-armeabi-v7a-release.apk` for 32-bit ones, and `app-universal-release.apk`, which works on both but is larger. Many current TVs run 32-bit apps only even on 64-bit chips (the Google TV Streamer is one), so if you are unsure, check with `adb shell getprop ro.product.cpu.abilist` or use the universal APK.
 
-CI also follows these build commands on Linux and Windows using a new signing key for each run. Its first run has not happened yet; check that both systems install the SDK packages, build all three APKs, and verify their signatures.
-
 If the file names end in `-unsigned.apk` instead, the signing key is missing: run `./scripts/create-signing-key.sh` and build again. Unsigned APKs cannot be installed.
 
 **Back up the signing key** (`keystore.properties` and `portalis-release.jks`). Updates must be signed with the same key. If you lose it, you have to uninstall the app before installing a new build, and your profiles are lost unless you exported a backup.
