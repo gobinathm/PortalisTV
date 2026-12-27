@@ -31,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,6 +41,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.IOException
 import javax.inject.Inject
+import kotlin.math.sign
 
 data class PlayerUiState(
     val channel: LiveChannel? = null,
@@ -124,7 +126,12 @@ class PlayerViewModel @Inject constructor(
 
     /** The movie or episode has played, so there is a position worth going back to. */
     private var started = false
+    private var guideJob: Job? = null
     private var numberJob: Job? = null
+    private var zapJob: Job? = null
+
+    /** Channel presses not carried out yet, up minus down: they add up while a page of channels loads. */
+    private var pendingSteps = 0
     private var progressJob: Job? = null
     private var scrubJob: Job? = null
     private var noticeJob: Job? = null
@@ -172,6 +179,7 @@ class PlayerViewModel @Inject constructor(
             }
             val channels = lineup(contentSource, appSettings.showAdultContent).also { lineup = it }
             val start = runCatching { channels.load(page) }.getOrDefault(emptyList())
+            ensureActive()
             start.firstOrNull { it.id == channelId }?.let(::tune)
                 ?: _state.update { it.copy(resolving = false, linkFailed = true) }
         }
@@ -191,11 +199,30 @@ class PlayerViewModel @Inject constructor(
 
     /** Next (+1) or previous (-1) channel. Rapid presses cancel tuning of the channels skipped over. */
     fun zap(step: Int) {
-        val current = _state.value.channel ?: return
         val channels = lineup ?: return
-        viewModelScope.launch {
-            runCatching { channels.neighbour(current, step) }.getOrNull()?.let(::tune)
+        if (zapJob?.isActive == true) {
+            pendingSteps += step
+            return
         }
+        cancelChannelLookup()
+        pendingSteps = step
+        zapJob = viewModelScope.launch {
+            while (pendingSteps != 0) {
+                val next = pendingSteps.sign
+                val channel = _state.value.channel?.let { runCatching { channels.neighbour(it, next) }.getOrNull() }
+                ensureActive()
+                if (channel == null) break
+                pendingSteps -= next
+                tune(channel)
+            }
+        }
+    }
+
+    /** Gives up a channel number or channel change still in progress: the latest button decides. */
+    private fun cancelChannelLookup() {
+        numberJob?.cancel()
+        zapJob?.cancel()
+        _state.update { it.copy(typedNumber = "", numberNotFound = null) }
     }
 
     /**
@@ -206,13 +233,14 @@ class PlayerViewModel @Inject constructor(
         // Movies have no channel numbers to jump to.
         if (vod != null) return
         val typed = (_state.value.typedNumber + digit).takeLast(MAX_NUMBER_DIGITS)
-        _state.update { it.copy(typedNumber = typed, numberNotFound = null) }
-        numberJob?.cancel()
+        cancelChannelLookup()
+        _state.update { it.copy(typedNumber = typed) }
         numberJob = viewModelScope.launch {
             if (typed.length < MAX_NUMBER_DIGITS) delay(NUMBER_ENTRY_MS)
             _state.update { it.copy(typedNumber = "") }
             val number = typed.toInt()
             val found = runCatching { lineup?.findNumber(number) }.getOrNull()
+            ensureActive()
             if (found != null) {
                 tune(found)
             } else {
@@ -246,7 +274,9 @@ class PlayerViewModel @Inject constructor(
 
     /** Back to the channel watched before this one, as the "last channel" button does on a set-top box. */
     fun lastChannel() {
-        previousChannel?.let(::tune)
+        val channel = previousChannel ?: return
+        cancelChannelLookup()
+        tune(channel)
     }
 
     /** Adds the channel playing to favorites, or removes it, and says which briefly. */
@@ -263,9 +293,15 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
-    /** Stops playback while the app is in the background, remembering where a movie got to. */
+    /**
+     * Stops playback while the app is in the background, remembering where a movie got to. Whatever is
+     * still being asked of the portal is given up, or its answer would start playing in the background.
+     */
     fun onBackground() {
         saveProgress()
+        cancelChannelLookup()
+        listOf(loadJob, tuneJob, guideJob, progressJob, scrubJob).forEach { it?.cancel() }
+        _state.update { it.copy(scrubTargetMs = null) }
         _player.value?.stop()
     }
 
@@ -294,11 +330,11 @@ class PlayerViewModel @Inject constructor(
         onForeground()
     }
 
-    /** Re-tunes on return: links expire, so a fresh one is requested. A movie resumes where it stopped. */
-    fun onForeground() {
-        val request = vod
-        if (request != null) playVod(request, resume = true) else _state.value.channel?.let(::tune)
-    }
+    /**
+     * Re-tunes on return: links expire, so a fresh one is requested. A movie resumes where it stopped,
+     * and a screen left before it had loaded starts over.
+     */
+    fun onForeground() = retry()
 
     private fun playVod(request: VodRequest, resume: Boolean) {
         val contentSource = source ?: return
@@ -386,12 +422,14 @@ class PlayerViewModel @Inject constructor(
         val contentSource = source ?: return
         _state.value.channel?.takeIf { it.id != channel.id }?.let { previousChannel = it }
         tuneJob?.cancel()
+        guideJob?.cancel()
         _state.update {
             PlayerUiState(channel = channel, pictureInPicture = it.pictureInPicture, typedNumber = it.typedNumber)
         }
-        viewModelScope.launch {
+        guideJob = viewModelScope.launch {
             // Best effort: the guide is a nice-to-have next to the picture.
             val guide = runCatching { contentSource.nowNext(channel) }.getOrDefault(emptyList())
+            ensureActive()
             _state.update { if (it.channel?.id == channel.id) it.copy(guide = guide) else it }
         }
         tuneJob = viewModelScope.launch {

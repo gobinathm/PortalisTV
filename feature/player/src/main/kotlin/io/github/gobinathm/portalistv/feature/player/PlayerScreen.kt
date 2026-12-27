@@ -48,6 +48,8 @@ fun PlayerScreen(onExit: () -> Unit, modifier: Modifier = Modifier, viewModel: P
     val ui by viewModel.state.collectAsStateWithLifecycle()
     val player by viewModel.player.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    // Here rather than with the player's controls: leaving counts while the player is still opening too.
+    BackgroundPlayback(onBackground = viewModel::onBackground, onForeground = viewModel::onForeground)
     ui.externalStream?.let { media ->
         LaunchedEffect(media) {
             val found = launchExternalPlayer(context, media)
@@ -78,7 +80,7 @@ private fun InternalPlayback(ui: PlayerUiState, player: Player, viewModel: Playe
     var interaction by remember { mutableIntStateOf(0) }
     val rootFocus = remember { FocusRequester() }
     val screenActions = PlayerUi(showOverlay = { layers.overlayVisible = true }, openPanel = { layers.panel = it })
-    PlaybackLifecycle(viewModel, keepScreenOn = !sleep.stopped)
+    if (!sleep.stopped) KeepScreenOn()
     HideControlsWhenIdle(layers, interaction, paused = playback.status == PlaybackState.Status.PAUSED)
     LayerEffects(ui, layers, problem, rootFocus)
 
@@ -173,13 +175,6 @@ private fun LayerEffects(
 private fun BoxScope.Problem(problem: PlaybackProblem, ui: PlayerUiState, viewModel: PlayerViewModel) {
     val nextChannel = { viewModel.zap(+1) }.takeIf { ui.channel != null }
     ProblemPanel(problem, ui, viewModel::retry, nextChannel, Modifier.align(Alignment.Center))
-}
-
-/** Keeps the screen on, and stops and resumes playback as the app leaves and returns. */
-@Composable
-private fun PlaybackLifecycle(viewModel: PlayerViewModel, keepScreenOn: Boolean) {
-    if (keepScreenOn) KeepScreenOn()
-    BackgroundPlayback(onBackground = viewModel::onBackground, onForeground = viewModel::onForeground)
 }
 
 /** Messages over the picture: loading and errors in the middle, a typed channel number at the top. */
