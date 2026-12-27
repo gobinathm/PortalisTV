@@ -56,7 +56,7 @@ Foundation first: no user-facing feature is built until security, storage, CI an
 - [x] A picture and colours for every language the app knows, drawn for this project
 - [x] Player: picture size applies on every channel, 115 % and 133 % zoom, skipping while paused starts playback again, Back leaves in one press
 - [x] Black theme is fully black, for OLED TVs
-- [x] On Demand opens on rows: Continue watching, My list, Recently added, and one per category, a language's together and those watched lately first, with the focused title's details. A language on Home opens at its rows; See all opens the category, with the rest of its language a press away
+- [x] On Demand opens on rows: Continue watching, My list, Recently added, and one per category, a language's together and those watched lately first, and a poster opens to show its title's details while it's focused. A language on Home opens at its rows; See all opens the category, with the rest of its language a press away
 - [x] Catch-up: go left in the TV guide to past programmes and play them, with pause and skipping, on portals that keep them
 - [x] Home and the channel list keep their place: Back returns to the tile, card or channel that was opened
 - [x] A large On demand language opens faster: titles show as its categories load, a few at a time, instead of after all of them (Hindi: first titles after about 5 s instead of 15–25). The category lists Home loaded are reused, which should save about 3 s more; to be timed on the TV
