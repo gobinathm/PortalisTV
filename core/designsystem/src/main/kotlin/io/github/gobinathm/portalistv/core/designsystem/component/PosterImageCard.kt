@@ -7,11 +7,11 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -63,6 +63,8 @@ private val TrackColor = Color.White.copy(alpha = 0.3f)
  * `Card`'s surface, glow shadow and per-state animations cost about 4 ms each to compose on a
  * Google TV Streamer. Focus only changes values read in the layer and draw phases, so moving
  * focus redraws two cards without recomposing them.
+ *
+ * With a [panel] the card opens while focused, to show more about the title beside the picture.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -76,6 +78,7 @@ fun PosterImageCard(
     subtitle: String? = null,
     progress: Float? = null,
     onLongClick: (() -> Unit)? = null,
+    panel: PosterPanel? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     val targetScale = if (focused) Focus.CARD_SCALE else 1f
@@ -88,14 +91,17 @@ fun PosterImageCard(
     val outline = MaterialTheme.colorScheme.primary
     Box(
         modifier
-            .size(size)
+            .then(if (panel == null) Modifier.size(size) else Modifier.openingSize(size, panel))
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
                 shape = CardShape
                 clip = true
             }
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged {
+                focused = it.isFocused
+                panel?.onFocus(it.isFocused)
+            }
             .combinedClickable(
                 interactionSource = null,
                 indication = null,
@@ -103,19 +109,7 @@ fun PosterImageCard(
                 onClick = onClick,
             )
             .artwork(title)
-            .drawWithContent {
-                drawContent()
-                if (focused) {
-                    val stroke = OutlineWidth.toPx()
-                    drawRoundRect(
-                        color = outline,
-                        topLeft = Offset(stroke / 2, stroke / 2),
-                        size = Size(this.size.width - stroke, this.size.height - stroke),
-                        cornerRadius = CornerRadius(Radius.card.toPx()),
-                        style = Stroke(stroke),
-                    )
-                }
-            },
+            .focusOutline(outline) { focused },
     ) {
         if (imageUrl != null && imageLoader != null) {
             AsyncImage(
@@ -123,10 +117,32 @@ fun PosterImageCard(
                 contentDescription = null,
                 imageLoader = imageLoader,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.size(size),
             )
         }
-        PosterCaption(title, subtitle, progress, Modifier.align(Alignment.BottomStart))
+        val details = panel?.details
+        val caption = Modifier.align(Alignment.BottomStart).width(size.width)
+        if (details == null) {
+            PosterCaption(title, subtitle, progress, caption)
+        } else {
+            PosterPanelText(details, size.width)
+            progress?.let { Box(caption.padding(Spacing.s)) { ProgressBar(it) } }
+        }
+    }
+}
+
+/** Drawn over the card while [focused], which is read in the draw phase. */
+private fun Modifier.focusOutline(color: Color, focused: () -> Boolean): Modifier = drawWithContent {
+    drawContent()
+    if (focused()) {
+        val stroke = OutlineWidth.toPx()
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(stroke / 2, stroke / 2),
+            size = Size(size.width - stroke, size.height - stroke),
+            cornerRadius = CornerRadius(Radius.card.toPx()),
+            style = Stroke(stroke),
+        )
     }
 }
 

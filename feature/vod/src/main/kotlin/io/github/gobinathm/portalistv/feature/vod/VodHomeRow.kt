@@ -28,6 +28,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.ImageLoader
 import io.github.gobinathm.portalistv.core.designsystem.component.PosterImageCard
+import io.github.gobinathm.portalistv.core.designsystem.component.rememberPosterPanel
 import io.github.gobinathm.portalistv.core.designsystem.theme.Spacing
 import io.github.gobinathm.portalistv.core.model.VodItem
 import io.github.gobinathm.portalistv.core.model.WatchProgress
@@ -38,9 +39,6 @@ private val RowPoster = DpSize(132.dp, 198.dp)
 /** Card keys that aren't titles; titles use their portal id with a prefix. */
 private const val STATUS_CARD = "status"
 private const val SEE_ALL_CARD = "see-all"
-
-/** What the panel above the rows says about a title. */
-internal data class TitleDetails(val title: String, val facts: String, val description: String?)
 
 /** What the rows' cards do. */
 @Suppress("LongParameterList") // One callback per action.
@@ -53,8 +51,6 @@ internal class VodRowActions(
     /** The row with this id is on screen or about to be. */
     val onReached: (String) -> Unit,
     val onRetry: (String) -> Unit,
-    /** Null for cards that aren't titles. */
-    val onFocusTitle: (TitleDetails?) -> Unit,
     val detailsOf: (WatchProgress) -> VodItem?,
 )
 
@@ -84,6 +80,10 @@ private fun Modifier.cardFocus(focus: CardFocus, rowId: String, cardId: String):
     .then(if (focus.isFirst(rowId, cardId)) Modifier.focusRequester(focus.requester) else Modifier)
     .onFocusChanged { if (it.isFocused) focus.onFocused(cardKey(rowId, cardId)) }
 
+/** The row's first card, where focus enters it. */
+private fun Modifier.firstIn(row: FocusRequester, index: Int): Modifier =
+    if (index == 0) focusRequester(row) else this
+
 @Composable
 internal fun ContinueRow(
     items: List<WatchProgress>,
@@ -92,25 +92,22 @@ internal fun ContinueRow(
     focus: CardFocus,
 ) {
     val labels = factLabels()
-    PosterRow(stringResource(R.string.vod_continue)) {
-        itemsIndexed(items, key = { _, progress -> progress.playback.itemId }) { _, progress ->
+    val first = remember { FocusRequester() }
+    PosterRow(stringResource(R.string.vod_continue), first) {
+        itemsIndexed(items, key = { _, progress -> progress.playback.itemId }) { index, progress ->
             PosterImageCard(
                 title = progress.title,
                 imageUrl = progress.posterUrl,
                 imageLoader = imageLoader,
                 onClick = { actions.onResume(progress) },
                 onLongClick = { actions.onProgressMenu(progress) },
-                modifier = Modifier.cardFocus(focus, CONTINUE_ROW, progress.playback.itemId).onFocusChanged {
-                    if (it.isFocused) {
-                        val known = actions.detailsOf(progress)
-                        val facts = listOfNotNull(progress.subtitle, known?.facts(labels)?.ifEmpty { null })
-                        val details = TitleDetails(progress.title, facts.joinToString(FACT_GAP), known?.description)
-                        actions.onFocusTitle(details)
-                    }
-                },
+                modifier = Modifier.cardFocus(focus, CONTINUE_ROW, progress.playback.itemId).firstIn(first, index),
                 size = RowPoster,
                 subtitle = progress.subtitle,
                 progress = progress.fraction,
+                panel = rememberPosterPanel {
+                    actions.detailsOf(progress)?.posterDetails(labels, progress.subtitle)
+                },
             )
         }
     }
@@ -130,14 +127,13 @@ internal fun TitlesRow(row: VodRow, imageLoader: ImageLoader?, actions: VodRowAc
         VodHomeViewModel.MY_LIST_ROW -> stringResource(R.string.vod_my_list)
         else -> row.source.title
     }
-    PosterRow(title) {
+    PosterRow(title, firstTitle) {
         if (items == null) {
             item(key = STATUS_CARD) {
                 val status = if (row.failed) R.string.vod_retry else R.string.vod_loading
-                val card = Modifier.cardFocus(focus, rowId, STATUS_CARD).onFocusChanged {
+                val card = Modifier.cardFocus(focus, rowId, STATUS_CARD).focusRequester(firstTitle).onFocusChanged {
                     if (it.isFocused) {
                         waiting = true
-                        actions.onFocusTitle(null)
                     } else if (!loaded) {
                         waiting = false
                     }
@@ -147,8 +143,7 @@ internal fun TitlesRow(row: VodRow, imageLoader: ImageLoader?, actions: VodRowAc
         } else {
             titles(rowId, items, imageLoader, actions, focus, firstTitle)
             item(key = SEE_ALL_CARD) {
-                val card = Modifier.cardFocus(focus, rowId, SEE_ALL_CARD)
-                    .onFocusChanged { if (it.isFocused) actions.onFocusTitle(null) }
+                val card = Modifier.cardFocus(focus, rowId, SEE_ALL_CARD).firstIn(firstTitle, index = items.size)
                 TextCard(stringResource(R.string.vod_see_all), card) { actions.onSeeAll(row.source) }
             }
         }
@@ -185,21 +180,16 @@ private fun LazyListScope.titles(
         imageLoader = imageLoader,
         onClick = { actions.onOpen(item) },
         onLongClick = { actions.onTitleMenu(item) },
-        modifier = Modifier.cardFocus(focus, rowId, item.id)
-            .then(if (index == 0) Modifier.focusRequester(firstTitle) else Modifier)
-            .onFocusChanged {
-                if (it.isFocused) {
-                    actions.onFocusTitle(TitleDetails(item.title, item.facts(labels), item.description))
-                }
-            },
+        modifier = Modifier.cardFocus(focus, rowId, item.id).firstIn(firstTitle, index),
         size = RowPoster,
         subtitle = item.posterSubtitle(labels.series),
+        panel = rememberPosterPanel { item.posterDetails(labels) },
     )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PosterRow(title: String, cards: LazyListScope.() -> Unit) {
+private fun PosterRow(title: String, first: FocusRequester, cards: LazyListScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Text(
             title,
@@ -207,8 +197,9 @@ private fun PosterRow(title: String, cards: LazyListScope.() -> Unit) {
             modifier = Modifier.padding(horizontal = Spacing.screenHorizontal),
         )
         LazyRow(
-            // Coming back to a row returns to the card left there.
-            modifier = Modifier.focusRestorer(),
+            // Coming back to a row returns to the card left there; a new row starts at its first card,
+            // not the one below an open poster's middle.
+            modifier = Modifier.focusRestorer(first),
             contentPadding = PaddingValues(horizontal = Spacing.screenHorizontal, vertical = Spacing.s),
             horizontalArrangement = Arrangement.spacedBy(Spacing.m),
             content = cards,

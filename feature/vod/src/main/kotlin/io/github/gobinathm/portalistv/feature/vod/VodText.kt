@@ -7,6 +7,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import io.github.gobinathm.portalistv.core.designsystem.component.PosterDetails
 import io.github.gobinathm.portalistv.core.model.ALL_CATEGORIES
 import io.github.gobinathm.portalistv.core.model.MY_LIST_CATEGORY
 import io.github.gobinathm.portalistv.core.model.VodCategory
@@ -45,6 +46,14 @@ internal fun VodItem.facts(labels: FactLabels): String = listOfNotNull(
     durationMinutes?.let { labels.minutes.format(it) },
     genres,
 ).joinToString(FACT_GAP)
+
+/** What the title's poster says when it opens, or null when the portal says no more than the poster does. */
+internal fun VodItem.posterDetails(labels: FactLabels, episode: String? = null): PosterDetails? {
+    val more = description?.takeIf { it.isNotBlank() }
+    if (listOfNotNull(more, genres, durationMinutes, rating).isEmpty()) return null
+    val facts = listOfNotNull(episode, facts(labels).ifEmpty { null }).joinToString(FACT_GAP)
+    return PosterDetails(title, facts, more)
+}
 
 /** Under a poster's title: the year, and that it's a series when it is, as lists mix them with movies. */
 internal fun VodItem.posterSubtitle(series: String): String? =
