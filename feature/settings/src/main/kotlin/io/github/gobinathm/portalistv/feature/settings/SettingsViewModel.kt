@@ -3,9 +3,9 @@ package io.github.gobinathm.portalistv.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.gobinathm.portalistv.core.data.ActivePortal
 import io.github.gobinathm.portalistv.core.data.ParentalLock
 import io.github.gobinathm.portalistv.core.data.PinResult
-import io.github.gobinathm.portalistv.core.data.ProfileRepository
 import io.github.gobinathm.portalistv.core.datastore.AppSettings
 import io.github.gobinathm.portalistv.core.datastore.SettingsRepository
 import io.github.gobinathm.portalistv.core.player.PlayerSettings
@@ -17,13 +17,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-data class StartProfile(val uuid: String, val name: String)
-
 /** App-wide settings. Changes are saved at once and apply to the next channel played. */
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val repository: SettingsRepository,
-    profileRepository: ProfileRepository,
+    activePortal: ActivePortal,
     private val parentalLock: ParentalLock,
 ) : ViewModel() {
     /** Whether the PIN was entered since the app started, so it needn't be asked again. */
@@ -43,13 +41,11 @@ class SettingsViewModel @Inject constructor(
     val settings: StateFlow<AppSettings?> =
         repository.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
-    /** Profiles that can open at start, as uuid and name. */
-    val profiles: StateFlow<List<StartProfile>> = profileRepository.profiles
-        .map { list -> list.map { StartProfile(it.uuid, it.name) } }
-        .catch { emit(emptyList()) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
-
-    fun setStartProfile(uuid: String?) = update { it.copy(startProfileUuid = uuid) }
+    /** The portal in use; null while reading, or without one. */
+    val portalName: StateFlow<String?> = activePortal.portal
+        .map { it?.name }
+        .catch { emit(null) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     fun updatePlayer(transform: (PlayerSettings) -> PlayerSettings) = update { it.copy(player = transform(it.player)) }
 

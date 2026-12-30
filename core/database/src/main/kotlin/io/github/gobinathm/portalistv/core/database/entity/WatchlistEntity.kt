@@ -7,13 +7,19 @@ import androidx.room.Index
 import io.github.gobinathm.portalistv.core.model.VodItem
 
 /**
- * A movie or series on a profile's My list. The whole item is kept: portals have no call for a
+ * A movie or series on a viewer's My list. The whole item is kept: portals have no call for a
  * single item, so this is what opens its page after the app restarts.
  */
 @Entity(
     tableName = "watchlist",
-    primaryKeys = ["profile_id", "item_id"],
+    primaryKeys = ["viewer_id", "profile_id", "item_id"],
     foreignKeys = [
+        ForeignKey(
+            entity = ViewerEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["viewer_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
         ForeignKey(
             entity = ProfileEntity::class,
             parentColumns = ["id"],
@@ -21,9 +27,10 @@ import io.github.gobinathm.portalistv.core.model.VodItem
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index(value = ["profile_id", "added_at"])],
+    indices = [Index(value = ["viewer_id", "profile_id", "added_at"]), Index(value = ["profile_id"])],
 )
 data class WatchlistEntity(
+    @ColumnInfo(name = "viewer_id") val viewerId: Long,
     @ColumnInfo(name = "profile_id") val profileId: Long,
     @ColumnInfo(name = "item_id") val itemId: String,
     val title: String,
@@ -57,7 +64,8 @@ fun WatchlistEntity.toModel() = VodItem(
     playbackRef = playbackRef,
 )
 
-fun VodItem.toWatchlistEntity(profileId: Long, addedAtMillis: Long) = WatchlistEntity(
+fun VodItem.toWatchlistEntity(viewerId: Long, profileId: Long, addedAtMillis: Long) = WatchlistEntity(
+    viewerId = viewerId,
     profileId = profileId,
     itemId = id,
     title = title,

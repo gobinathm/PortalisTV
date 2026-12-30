@@ -50,7 +50,7 @@ tools/mock-portal      local test portal with legal test streams
 tools/portal-check     command-line check of a real portal with the app's client
 tools/logo-pack        channel logos for your own build, from the iptv-org database (output git-ignored)
 ```
-Modules are added when the milestone that needs them starts; M0 shipped `:app`, `:core:common`, `:core:security`, `:core:designsystem` and `:feature:home`; M1 adds `:core:model`, `:core:catalog`, `:core:database`, `:core:data` and `:feature:profiles`; M2 adds `:core:network`, `:core:stalker`, `tools/mock-portal` and `tools/portal-check`; M3 adds `:core:player`, `:player:vlc`, `:core:datastore`, `:feature:player` and `:feature:settings`.
+Modules are added when a feature needs them.
 
 **Dependency rule:** `feature → core:data → core:{stalker, database, …} → core:model`. Feature modules never depend on each other, and only `:app` wires navigation.
 
@@ -64,7 +64,8 @@ Screens consume a `ContentSource` interface (categories, channels, movies, serie
 - **Tests:** MockWebServer replaying recorded, redacted fixtures.
 
 ## Configuration model
-- **Profile (per portal):** name; portal URL and language; timezone; plain-HTTP opt-in; proxy; STB model; firmware preset or custom (versions, image info); user-agent preset or custom; display resolution; MAC; serial; device ID / ID2 / signature; hardware vendor/version; compatibility toggles; player choice; UDPXY; external-player key events; favorites; hidden and locked categories.
+- **Viewer (per person):** name; picture; Kids switch; watch history, My list, favorites and recent channels, kept per portal. `ViewerSession` in `:core:data` knows who is watching: repositories and `ContentSources` ask it, so screens don't pass a viewer around, and a Kids viewer gets a `KidsContentSource` that leaves adult content out of every screen.
+- **Profile (per portal, shared by all viewers; "Portal" in the app):** name; portal URL and language; timezone; plain-HTTP opt-in; proxy; STB model; firmware preset or custom (versions, image info); user-agent preset or custom; display resolution; MAC; serial; device ID / ID2 / signature; hardware vendor/version; compatibility toggles; player choice; UDPXY; external-player key events; favorites; hidden and locked categories.
 - **App settings:** theme, accent, text scale, home rows, language; VLC tuning (network caching, hardware decoding, deinterlace, aspect, time-stretch, preferred audio and subtitle languages, subtitle style); controls (overlay timeout, key mapping, number zapping); picture-in-picture; background behavior; start on boot; media session; settings and parental PINs; encrypted backup and restore.
 
 ## Security

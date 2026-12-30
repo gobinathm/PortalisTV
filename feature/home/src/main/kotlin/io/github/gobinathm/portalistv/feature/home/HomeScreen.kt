@@ -40,10 +40,7 @@ import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import coil3.ImageLoader
 import io.github.gobinathm.portalistv.core.datastore.HomeRow
-import io.github.gobinathm.portalistv.core.designsystem.component.ActionDialog
-import io.github.gobinathm.portalistv.core.designsystem.component.ChoiceOption
 import io.github.gobinathm.portalistv.core.designsystem.component.FavoriteAction
-import io.github.gobinathm.portalistv.core.designsystem.component.FavoriteMenu
 import io.github.gobinathm.portalistv.core.designsystem.component.ReturnFocus
 import io.github.gobinathm.portalistv.core.designsystem.component.announced
 import io.github.gobinathm.portalistv.core.designsystem.component.backdrop
@@ -57,6 +54,7 @@ import io.github.gobinathm.portalistv.core.model.CategoryNode
 import io.github.gobinathm.portalistv.core.model.LiveCategory
 import io.github.gobinathm.portalistv.core.model.LiveChannel
 import io.github.gobinathm.portalistv.core.model.VodCategory
+import io.github.gobinathm.portalistv.core.model.VodItem
 import io.github.gobinathm.portalistv.core.model.WatchProgress
 
 private val StatusDotSize = 10.dp
@@ -72,7 +70,9 @@ class HomeActions(
     val onPlayChannel: (channel: LiveChannel, categoryId: String) -> Unit,
     /** A movie or episode from Continue Watching: play it from where it stopped. */
     val onResume: (WatchProgress) -> Unit,
-    /** The On Demand page ([ALL_CATEGORIES]), My list, or the page at the row holding this category. */
+    /** A movie or series from My list: open its page. */
+    val onOpenTitle: (VodItem) -> Unit,
+    /** The On Demand page ([ALL_CATEGORIES]), or the page at the row holding this category. */
     val onOpenVodCategory: (VodCategory) -> Unit,
     /** A language or theme with adult categories only, by its group key: it has no row on the page. */
     val onOpenVodGroup: (groupKey: String) -> Unit,
@@ -93,7 +93,7 @@ class HomeActions(
     }
 }
 
-/** The selected profile's home: favorite channels, then live TV categories. */
+/** Home for whoever is watching: what they started and saved, then what the portal has. */
 @Composable
 fun HomeScreen(actions: HomeActions, modifier: Modifier = Modifier, viewModel: HomeViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -124,6 +124,7 @@ fun HomeScreen(actions: HomeActions, modifier: Modifier = Modifier, viewModel: H
             viewModel::undoRemove,
             viewModel::finishRemoval,
         ),
+        onRemoveTitle = viewModel::removeFromMyList,
         onRetryOnDemand = viewModel::retryOnDemand,
         modifier = modifier,
     )
@@ -146,13 +147,14 @@ private fun HomeContent(
     onCategoryFocused: (LiveCategory) -> Unit,
     onFavoriteAction: (LiveChannel, FavoriteAction) -> Unit,
     progressActions: ProgressActions,
+    onRemoveTitle: (VodItem) -> Unit,
     onRetryOnDemand: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val returning = rememberReturnFocus()
     val focus = remember { HomeFocus(returning) }
     val listState = rememberLazyListState()
-    val menus = remember { OpenMenus() }
+    var menu by remember { mutableStateOf<HomeMenu?>(null) }
     // The first focus goes to the first row that is shown and has something in it.
     val firstRow = state.rows.firstOrNull { row -> state.hasContent(row) }.takeIf { state.error == null }
     LazyColumn(
@@ -176,16 +178,21 @@ private fun HomeContent(
         }
         if (state.connecting && firstRow == null) item(key = "placeholder") { HomePlaceholder() }
         val rowActions = RowActions(
-            onCategoryFocused,
+            onCategoryFocused = onCategoryFocused,
             // As in Live TV: holding OK adds a channel at once, and opens the menu of a favorite.
             onHoldChannel = { channel ->
                 if (state.isFavorite(channel)) {
-                    menus.channel = channel
+                    menu = HomeMenu.Channel(channel)
                 } else {
                     onFavoriteAction(channel, FavoriteAction.ADD)
                 }
             },
-            ContinueActions({ menus.progress = it }, progressActions.onUndo, progressActions.onFinish),
+            onMenu = { menu = it },
+            continueWatching = ContinueActions(
+                onHold = { menu = HomeMenu.Progress(it) },
+                onUndo = progressActions.onUndo,
+                onMovedOn = progressActions.onFinish,
+            ),
             onRetryOnDemand = {
                 // The button goes away once it works; its row's first card takes the focus then.
                 focus.startOver()
@@ -200,17 +207,8 @@ private fun HomeContent(
     LaunchedEffect(state.error != null, firstRow, state.vodFailed) {
         focus.place(listState)
     }
-    HomeMenus(state, menus, onFavoriteAction, progressActions.onRemove)
-}
-
-/** What the small menu opened by holding OK is for: a channel, a title in Continue watching, or neither. */
-private class OpenMenus {
-    var channel by mutableStateOf<LiveChannel?>(null)
-    var progress by mutableStateOf<WatchProgress?>(null)
-
-    fun close() {
-        channel = null
-        progress = null
+    menu?.let {
+        HomeMenus(state, it, onFavoriteAction, progressActions.onRemove, onRemoveTitle, onClose = { menu = null })
     }
 }
 
@@ -220,6 +218,7 @@ private fun HomeUiState.isFavorite(channel: LiveChannel): Boolean = favorites.an
 private class RowActions(
     val onCategoryFocused: (LiveCategory) -> Unit,
     val onHoldChannel: (LiveChannel) -> Unit,
+    val onMenu: (HomeMenu) -> Unit,
     val continueWatching: ContinueActions,
     val onRetryOnDemand: () -> Unit,
 )
@@ -240,16 +239,7 @@ private fun LazyListScope.homeRow(
             ContinueWatchingRow(state, imageLoader, actions, focus, isFirst, rowActions.continueWatching)
         }
         HomeRow.FAVORITES -> item(key = "favorites") {
-            ChannelsRow(
-                row,
-                stringResource(R.string.home_row_favorites),
-                state.homeFavorites,
-                imageLoader,
-                focus,
-                isFirst,
-                onPlay = actions.onPlayFavorite,
-                onLongClick = rowActions.onHoldChannel,
-            )
+            MyListRow(state, imageLoader, actions, focus, isFirst, rowActions.onMenu)
         }
         HomeRow.RECENT_CHANNELS -> item(key = "recent") {
             ChannelsRow(
@@ -266,8 +256,7 @@ private fun LazyListScope.homeRow(
         }
         HomeRow.LIVE_TV -> {
             item(key = "categories") {
-                val hasFavorites = state.favorites.isNotEmpty()
-                CategoriesRow(state.categories, hasFavorites, actions, focus, isFirst, rowActions.onCategoryFocused)
+                CategoriesRow(state.categories, actions, focus, isFirst, rowActions.onCategoryFocused)
             }
             // The focused category's channels stay right under the categories.
             state.preview?.takeIf { it.channels.isNotEmpty() }?.let { preview ->
@@ -280,48 +269,11 @@ private fun LazyListScope.homeRow(
             if (state.vodCategories.isEmpty()) {
                 VodFailedRow(state.vodRetrying, rowActions.onRetryOnDemand)
             } else {
-                VodCategoriesRow(state.vodCategories, state.myListCount, actions, focus, isFirst)
+                VodCategoriesRow(state.vodCategories, actions, focus, isFirst)
             }
         }
     }
 }
-
-/** The hold-OK menu open, if any: for a channel, or for an entry of Continue Watching. */
-@Composable
-@Suppress("LongParameterList") // The menu targets and their callbacks.
-private fun HomeMenus(
-    state: HomeUiState,
-    menus: OpenMenus,
-    onFavoriteAction: (LiveChannel, FavoriteAction) -> Unit,
-    onRemoveProgress: (WatchProgress) -> Unit,
-) {
-    val onClose = menus::close
-    menus.channel?.let { channel ->
-        FavoriteMenu(
-            channel = channel,
-            isFavorite = state.isFavorite(channel),
-            onHome = state.homeFavorites.any { it.id == channel.id },
-            onAction = { action ->
-                onFavoriteAction(channel, action)
-                onClose()
-            },
-            onDismiss = onClose,
-        )
-    }
-    menus.progress?.let { progress ->
-        ActionDialog(
-            title = progress.title,
-            actions = listOf(ChoiceOption(REMOVE, stringResource(R.string.home_continue_remove))),
-            onSelect = {
-                onRemoveProgress(progress)
-                onClose()
-            },
-            onDismiss = onClose,
-        )
-    }
-}
-
-private const val REMOVE = "remove"
 
 /** The header's buttons, among the things Home can come back to. */
 private const val SETTINGS = "settings"
@@ -459,15 +411,15 @@ private fun HomePreview() {
                     LiveCategory("3", "Tamil", adult = false),
                 ),
                 favorites = listOf(LiveChannel("1", "Test Pattern", 1, null, "1", adult = false, playbackRef = "")),
-                homeFavorites = listOf(LiveChannel("1", "Test Pattern", 1, null, "1", adult = false, playbackRef = "")),
             ),
             imageLoader = null,
-            actions = HomeActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}),
+            actions = HomeActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}),
             onRetry = {},
             onEditProfile = {},
             onCategoryFocused = {},
             onFavoriteAction = { _, _ -> },
             progressActions = ProgressActions({}, {}, {}),
+            onRemoveTitle = {},
             onRetryOnDemand = {},
         )
     }

@@ -49,6 +49,11 @@ class ParentalLock @Inject constructor(
     /** True when there's nothing to ask: no PIN set, or already unlocked. */
     suspend fun isOpen(): Boolean = _unlocked.value || !hasPin()
 
+    /** Asks for the PIN again from here on. */
+    fun lock() {
+        _unlocked.value = false
+    }
+
     suspend fun check(pin: String): PinResult = mutex.withLock {
         val now = clock.nowMillis()
         if (now < pausedUntil) return PinResult.Paused(((pausedUntil - now) / MILLIS + 1).toInt())

@@ -1,10 +1,14 @@
 package io.github.gobinathm.portalistv.core.data.backup
 
 import com.google.common.truth.Truth.assertThat
+import io.github.gobinathm.portalistv.core.data.InMemoryViewerRepository
 import io.github.gobinathm.portalistv.core.data.ProfileRepository
+import io.github.gobinathm.portalistv.core.data.ViewerRepository
 import io.github.gobinathm.portalistv.core.model.Profile
 import io.github.gobinathm.portalistv.core.model.Secret
 import io.github.gobinathm.portalistv.core.model.TestProfiles
+import io.github.gobinathm.portalistv.core.model.Viewer
+import io.github.gobinathm.portalistv.core.model.ViewerAvatar
 import io.github.gobinathm.portalistv.core.security.PasswordCipher
 import io.github.gobinathm.portalistv.core.security.UnsupportedFormatException
 import io.github.gobinathm.portalistv.core.security.WrongPasswordException
@@ -21,7 +25,8 @@ class ProfileBackupTest {
     private val cipher = PasswordCipher(iterations = PasswordCipher.MIN_ITERATIONS)
     private val password = "backup password".toCharArray()
 
-    private fun backup(repository: ProfileRepository) = ProfileBackup(repository, cipher) { 1_000L }
+    private fun backup(repository: ProfileRepository, viewers: ViewerRepository = InMemoryViewerRepository()) =
+        ProfileBackup(repository, viewers, cipher) { 1_000L }
 
     private suspend fun exportFrom(vararg profiles: Profile): ByteArray {
         val source = InMemoryProfileRepository().apply { profiles.forEach { save(it) } }
@@ -39,6 +44,29 @@ class ProfileBackupTest {
         // Ids are local to each device; everything else must survive.
         val imported = target.all().map { it.copy(id = 0) }
         assertThat(imported).containsExactly(TestProfiles.full(), TestProfiles.minimal())
+    }
+
+    @Test
+    fun `carries viewers over, updating those already there`() = runTest {
+        val child = Viewer(uuid = "c", name = "Child", avatar = ViewerAvatar.OWL, kids = true, createdAtMillis = 5)
+        val source = InMemoryViewerRepository().apply { save(child) }
+        val file = ByteArrayOutputStream()
+        backup(InMemoryProfileRepository(), source).export(file, password)
+        val target = InMemoryViewerRepository()
+        val localId = target.save(child.copy(name = "Old name", kids = false))
+
+        backup(InMemoryProfileRepository(), target).import(ByteArrayInputStream(file.toByteArray()), password)
+
+        assertThat(target.all()).containsExactly(child.copy(id = localId))
+    }
+
+    @Test
+    fun `reads backups made before viewers existed`() = runTest {
+        val old = """{"version":1,"exportedAtMillis":0,"profiles":[]}""".encodeToByteArray()
+        val file = ByteArrayInputStream(cipher.encrypt(old, password))
+        val viewers = InMemoryViewerRepository()
+        backup(InMemoryProfileRepository(), viewers).import(file, password)
+        assertThat(viewers.all()).isEmpty()
     }
 
     @Test

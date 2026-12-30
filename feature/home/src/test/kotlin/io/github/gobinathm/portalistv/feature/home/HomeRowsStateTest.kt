@@ -2,7 +2,9 @@ package io.github.gobinathm.portalistv.feature.home
 
 import com.google.common.truth.Truth.assertThat
 import io.github.gobinathm.portalistv.core.datastore.HomeRow
+import io.github.gobinathm.portalistv.core.model.LiveChannel
 import io.github.gobinathm.portalistv.core.model.VodCategory
+import io.github.gobinathm.portalistv.core.model.VodItem
 import io.github.gobinathm.portalistv.core.model.VodPlayback
 import io.github.gobinathm.portalistv.core.model.WatchProgress
 import org.junit.Test
@@ -51,6 +53,16 @@ class HomeRowsStateTest {
 
         assertThat(HomeUiState(removed = removed).hasContent(HomeRow.CONTINUE_WATCHING)).isTrue()
         assertThat(HomeUiState().hasContent(HomeRow.CONTINUE_WATCHING)).isFalse()
+    }
+
+    @Test
+    fun `My list shows with only channels or only titles on it`() {
+        val channel = LiveChannel("1", "News", 1, null, null, adult = false, playbackRef = "")
+        val title = VodItem("1", "Film", null, null, null, null, null, null, null, null, false, false, null)
+
+        assertThat(HomeUiState(favorites = listOf(channel)).hasContent(HomeRow.FAVORITES)).isTrue()
+        assertThat(HomeUiState(savedTitles = listOf(title)).hasContent(HomeRow.FAVORITES)).isTrue()
+        assertThat(HomeUiState().hasContent(HomeRow.FAVORITES)).isFalse()
     }
 
     private fun progress(id: String) =

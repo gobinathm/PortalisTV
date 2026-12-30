@@ -8,13 +8,19 @@ import io.github.gobinathm.portalistv.core.model.VodPlayback
 import io.github.gobinathm.portalistv.core.model.WatchProgress
 
 /**
- * How far a movie or one episode has been watched, per profile. [episodeKey] is the episode id,
+ * How far a movie or one episode has been watched, per viewer and portal. [episodeKey] is the episode id,
  * or "" for a movie, so each episode keeps its own position.
  */
 @Entity(
     tableName = "watch_progress",
-    primaryKeys = ["profile_id", "item_id", "episode_key"],
+    primaryKeys = ["viewer_id", "profile_id", "item_id", "episode_key"],
     foreignKeys = [
+        ForeignKey(
+            entity = ViewerEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["viewer_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
         ForeignKey(
             entity = ProfileEntity::class,
             parentColumns = ["id"],
@@ -22,9 +28,10 @@ import io.github.gobinathm.portalistv.core.model.WatchProgress
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index(value = ["profile_id", "updated_at"])],
+    indices = [Index(value = ["viewer_id", "profile_id", "updated_at"]), Index(value = ["profile_id"])],
 )
 data class WatchProgressEntity(
+    @ColumnInfo(name = "viewer_id") val viewerId: Long,
     @ColumnInfo(name = "profile_id") val profileId: Long,
     @ColumnInfo(name = "item_id") val itemId: String,
     @ColumnInfo(name = "episode_key") val episodeKey: String,
@@ -50,7 +57,8 @@ fun WatchProgressEntity.toModel() = WatchProgress(
     updatedAtMillis = updatedAtMillis,
 )
 
-fun WatchProgress.toEntity(profileId: Long) = WatchProgressEntity(
+fun WatchProgress.toEntity(viewerId: Long, profileId: Long) = WatchProgressEntity(
+    viewerId = viewerId,
     profileId = profileId,
     itemId = playback.itemId,
     episodeKey = playback.episodeId.orEmpty(),

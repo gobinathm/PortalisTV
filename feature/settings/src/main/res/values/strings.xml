@@ -28,10 +28,10 @@
     <string name="settings_show_adult">Show adult categories</string>
     <string name="settings_show_adult_hint">Categories and channels your portal marks as adult. With a parental PIN, they open only after it\'s entered.</string>
 
-    <string name="settings_section_start">Start-up</string>
-    <string name="settings_start_profile">Open at start</string>
-    <string name="settings_start_profile_ask">Show the profile list</string>
 
+    <string name="settings_section_portal">Portal</string>
+    <string name="settings_portal_none">No portal set up</string>
+    <string name="settings_portal_hint">Edit or change your portal, back up and restore</string>
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_theme_dark">Dark</string>
@@ -46,7 +46,7 @@
 
     <string name="settings_section_home">Home rows</string>
     <string name="settings_row_continue">Continue watching</string>
-    <string name="settings_row_favorites">Favorites</string>
+    <string name="settings_row_favorites">My list</string>
     <string name="settings_row_recent">Recently watched channels</string>
     <string name="settings_row_live">Live TV</string>
     <string name="settings_row_vod">On demand</string>
@@ -76,7 +76,7 @@
     <string name="settings_action_play_pause">Play / pause</string>
     <string name="settings_action_tracks">Audio &amp; subtitles</string>
     <string name="settings_action_picture">Change picture size</string>
-    <string name="settings_action_favorite">Add or remove favorite</string>
+    <string name="settings_action_favorite">Add to or remove from My list</string>
 
     <string name="settings_section_parental">Parental controls</string>
     <string name="settings_pin">Parental PIN</string>
@@ -88,8 +88,8 @@
     <string name="settings_pin_new_hint">It\'s asked for before adult categories open, and before the settings that control them.</string>
     <string name="settings_pin_confirm">Enter the PIN again</string>
     <string name="settings_pin_mismatch">The PINs didn\'t match. Choose one again.</string>
-    <string name="settings_lock_settings">Lock Settings and profiles</string>
-    <string name="settings_lock_settings_hint">Ask for the PIN before opening Settings or editing a profile.</string>
+    <string name="settings_lock_settings">Lock Settings and editing</string>
+    <string name="settings_lock_settings_hint">Ask for the PIN before opening Settings or editing a profile. A Kids profile always asks.</string>
     <string name="settings_lock_needs_pin">Set a parental PIN first.</string>
 
     <string name="settings_applies_next">Changes apply from the next channel you play.</string>

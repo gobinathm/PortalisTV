@@ -194,20 +194,20 @@ class ProfileEditorViewModelTest {
     }
 
     @Test
-    fun `saving a new profile reports it, so it can be opened`() {
+    fun `saving a new profile closes the editor`() {
         val vm = viewModel()
         vm.update { it.copy(name = "Living room") }
         vm.setPortalUrl("https://portal.invalid/c/")
         vm.save()
-        assertThat(vm.state.value.createdId).isEqualTo(1L)
+        assertThat(vm.state.value.finished).isTrue()
+        assertThat(vm.state.value.saveFailed).isFalse()
     }
 
     @Test
-    fun `saving an existing profile only closes the editor`() {
+    fun `saving an existing profile closes the editor`() {
         val vm = viewModel(id = repository.add(TestProfiles.minimal()))
         vm.save()
         assertThat(vm.state.value.finished).isTrue()
-        assertThat(vm.state.value.createdId).isNull()
     }
 
     @Test

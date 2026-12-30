@@ -5,11 +5,17 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 
-/** When a profile last played something from an On Demand row (a language or a category). */
+/** When a viewer last played something from an On Demand row (a language or a category). */
 @Entity(
     tableName = "watched_rows",
-    primaryKeys = ["profile_id", "row_id"],
+    primaryKeys = ["viewer_id", "profile_id", "row_id"],
     foreignKeys = [
+        ForeignKey(
+            entity = ViewerEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["viewer_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
         ForeignKey(
             entity = ProfileEntity::class,
             parentColumns = ["id"],
@@ -17,9 +23,10 @@ import androidx.room.Index
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index(value = ["profile_id", "watched_at"])],
+    indices = [Index(value = ["viewer_id", "profile_id", "watched_at"]), Index(value = ["profile_id"])],
 )
 data class WatchedRowEntity(
+    @ColumnInfo(name = "viewer_id") val viewerId: Long,
     @ColumnInfo(name = "profile_id") val profileId: Long,
     @ColumnInfo(name = "row_id") val rowId: String,
     @ColumnInfo(name = "watched_at") val watchedAtMillis: Long,
