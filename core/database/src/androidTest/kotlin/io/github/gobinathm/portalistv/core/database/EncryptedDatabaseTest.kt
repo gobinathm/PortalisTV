@@ -13,6 +13,7 @@ import io.github.gobinathm.portalistv.core.database.entity.toFavoriteEntity
 import io.github.gobinathm.portalistv.core.database.entity.toModel
 import io.github.gobinathm.portalistv.core.model.LiveChannel
 import io.github.gobinathm.portalistv.core.model.TestProfiles
+import io.github.gobinathm.portalistv.core.model.Viewer
 import io.github.gobinathm.portalistv.core.model.VodPlayback
 import io.github.gobinathm.portalistv.core.model.WatchProgress
 import kotlinx.coroutines.flow.first
@@ -91,21 +92,22 @@ class EncryptedDatabaseTest {
     fun keepsFavoritesPerProfileInOrderAdded() = runTest {
         open(key).useDb { db ->
             val profileId = db.profileDao().insert(TestProfiles.minimal().toEntity())
+            val viewer = db.viewerDao().insert(viewer("a"))
             val otherId = db.profileDao().insert(TestProfiles.full().toEntity())
             val favorites = db.favoriteChannelDao()
-            favorites.insert(channel("2").toFavoriteEntity(profileId, addedAtMillis = 10))
-            favorites.insert(channel("1").toFavoriteEntity(profileId, addedAtMillis = 20))
-            favorites.insert(channel("9").toFavoriteEntity(otherId, addedAtMillis = 5))
+            favorites.insert(channel("2").toFavoriteEntity(viewer, profileId, addedAtMillis = 10))
+            favorites.insert(channel("1").toFavoriteEntity(viewer, profileId, addedAtMillis = 20))
+            favorites.insert(channel("9").toFavoriteEntity(viewer, otherId, addedAtMillis = 5))
             // Adding again keeps the original position.
-            favorites.insert(channel("2").toFavoriteEntity(profileId, addedAtMillis = 30))
+            favorites.insert(channel("2").toFavoriteEntity(viewer, profileId, addedAtMillis = 30))
 
-            assertThat(favorites.getAll(profileId).map { it.channelId }).containsExactly("2", "1").inOrder()
-            assertThat(favorites.getAll(profileId).first().toModel()).isEqualTo(channel("2"))
+            assertThat(favorites.getAll(viewer, profileId).map { it.channelId }).containsExactly("2", "1").inOrder()
+            assertThat(favorites.getAll(viewer, profileId).first().toModel()).isEqualTo(channel("2"))
 
-            favorites.delete(profileId, "2")
+            favorites.delete(viewer, profileId, "2")
             favorites.deleteAll(otherId)
-            assertThat(favorites.observe(profileId).first().map { it.channelId }).containsExactly("1")
-            assertThat(favorites.getAll(otherId)).isEmpty()
+            assertThat(favorites.observe(viewer, profileId).first().map { it.channelId }).containsExactly("1")
+            assertThat(favorites.getAll(viewer, otherId)).isEmpty()
         }
     }
 
@@ -113,16 +115,13 @@ class EncryptedDatabaseTest {
     fun favoritesStartOffHomeUntilShown() = runTest {
         open(key).useDb { db ->
             val profileId = db.profileDao().insert(TestProfiles.minimal().toEntity())
+            val viewer = db.viewerDao().insert(viewer("a"))
             val favorites = db.favoriteChannelDao()
-            favorites.insert(channel("1").toFavoriteEntity(profileId, addedAtMillis = 10))
-            favorites.insert(channel("2").toFavoriteEntity(profileId, addedAtMillis = 20))
-            assertThat(favorites.getAll(profileId).map { it.onHome }).containsExactly(false, false)
-
-            favorites.setOnHome(profileId, "2", onHome = true)
-            assertThat(favorites.getAll(profileId).filter { it.onHome }.map { it.channelId }).containsExactly("2")
-            // Adding a favorite again leaves its Home choice alone.
-            favorites.insert(channel("2").toFavoriteEntity(profileId, addedAtMillis = 30))
-            assertThat(favorites.getAll(profileId).single { it.channelId == "2" }.onHome).isTrue()
+            favorites.insert(channel("1").toFavoriteEntity(viewer, profileId, addedAtMillis = 10))
+            favorites.insert(channel("2").toFavoriteEntity(viewer, profileId, addedAtMillis = 20))
+            // Adding a favorite again leaves its place alone.
+            favorites.insert(channel("2").toFavoriteEntity(viewer, profileId, addedAtMillis = 30))
+            assertThat(favorites.getAll(viewer, profileId).single { it.channelId == "2" }.addedAtMillis).isEqualTo(20)
         }
     }
 
@@ -130,6 +129,7 @@ class EncryptedDatabaseTest {
     fun keepsWatchProgressPerEpisode() = runTest {
         open(key).useDb { db ->
             val profileId = db.profileDao().insert(TestProfiles.minimal().toEntity())
+            val viewer = db.viewerDao().insert(viewer("a"))
             val dao = db.watchProgressDao()
             val episode = WatchProgress(
                 playback = VodPlayback("502", seasonId = "601", episodeId = "701", playbackRef = "/media/502.mpg"),
@@ -141,16 +141,18 @@ class EncryptedDatabaseTest {
                 durationMs = 1_200_000,
                 updatedAtMillis = 10,
             )
-            dao.upsert(episode.toEntity(profileId))
-            dao.upsert(episode.copy(positionMs = 90_000, updatedAtMillis = 20).toEntity(profileId))
-            dao.upsert(episode.copy(playback = VodPlayback("501"), title = "Movie", updatedAtMillis = 15).toEntity(profileId))
+            dao.upsert(episode.toEntity(viewer, profileId))
+            dao.upsert(episode.copy(positionMs = 90_000, updatedAtMillis = 20).toEntity(viewer, profileId))
+            val movie = episode.copy(playback = VodPlayback("501"), title = "Movie", updatedAtMillis = 15)
+            dao.upsert(movie.toEntity(viewer, profileId))
 
-            assertThat(dao.get(profileId, "502", "701")?.toModel()?.positionMs).isEqualTo(90_000)
-            assertThat(dao.observe(profileId).first().map { it.title }).containsExactly("Test Series", "Movie").inOrder()
-            assertThat(dao.get(profileId, "501", "")?.toModel()?.playback).isEqualTo(VodPlayback("501"))
+            assertThat(dao.get(viewer, profileId, "502", "701")?.toModel()?.positionMs).isEqualTo(90_000)
+            val titles = dao.observe(viewer, profileId).first().map { it.title }
+            assertThat(titles).containsExactly("Test Series", "Movie").inOrder()
+            assertThat(dao.get(viewer, profileId, "501", "")?.toModel()?.playback).isEqualTo(VodPlayback("501"))
 
-            dao.deleteItem(profileId, "502")
-            assertThat(dao.observeItem(profileId, "502").first()).isEmpty()
+            dao.deleteItem(viewer, profileId, "502")
+            assertThat(dao.observeItem(viewer, profileId, "502").first()).isEmpty()
         }
     }
 
@@ -158,20 +160,41 @@ class EncryptedDatabaseTest {
     fun keepsRowsWatchedPerProfileMostRecentFirst() = runTest {
         open(key).useDb { db ->
             val profileId = db.profileDao().insert(TestProfiles.minimal().toEntity())
+            val viewer = db.viewerDao().insert(viewer("a"))
             val otherId = db.profileDao().insert(TestProfiles.full().toEntity())
             val dao = db.watchedRowDao()
-            dao.upsert(WatchedRowEntity(profileId, "group:TAMIL", watchedAtMillis = 10))
-            dao.upsert(WatchedRowEntity(profileId, "cat:3", watchedAtMillis = 20))
-            dao.upsert(WatchedRowEntity(otherId, "group:HINDI", watchedAtMillis = 30))
-            dao.upsert(WatchedRowEntity(profileId, "group:TAMIL", watchedAtMillis = 40))
+            dao.upsert(WatchedRowEntity(viewer, profileId, "group:TAMIL", watchedAtMillis = 10))
+            dao.upsert(WatchedRowEntity(viewer, profileId, "cat:3", watchedAtMillis = 20))
+            dao.upsert(WatchedRowEntity(viewer, otherId, "group:HINDI", watchedAtMillis = 30))
+            dao.upsert(WatchedRowEntity(viewer, profileId, "group:TAMIL", watchedAtMillis = 40))
 
-            assertThat(dao.recent(profileId, limit = 5)).containsExactly("group:TAMIL", "cat:3").inOrder()
-            assertThat(dao.recent(profileId, limit = 1)).containsExactly("group:TAMIL")
+            assertThat(dao.recent(viewer, profileId, limit = 5)).containsExactly("group:TAMIL", "cat:3").inOrder()
+            assertThat(dao.recent(viewer, profileId, limit = 1)).containsExactly("group:TAMIL")
 
             db.profileDao().delete(profileId)
-            assertThat(dao.recent(profileId, limit = 5)).isEmpty()
+            assertThat(dao.recent(viewer, profileId, limit = 5)).isEmpty()
         }
     }
+
+    @Test
+    fun keepsViewersApartAndDeletesTheirsWithThem() = runTest {
+        open(key).useDb { db ->
+            val profileId = db.profileDao().insert(TestProfiles.minimal().toEntity())
+            val parent = db.viewerDao().insert(viewer("a"))
+            val child = db.viewerDao().insert(viewer("b"))
+            val favorites = db.favoriteChannelDao()
+            favorites.insert(channel("1").toFavoriteEntity(parent, profileId, addedAtMillis = 10))
+            favorites.insert(channel("1").toFavoriteEntity(child, profileId, addedAtMillis = 20))
+            favorites.insert(channel("2").toFavoriteEntity(child, profileId, addedAtMillis = 30))
+            assertThat(favorites.getAll(parent, profileId).map { it.channelId }).containsExactly("1")
+
+            db.viewerDao().delete(child)
+            assertThat(favorites.getAll(child, profileId)).isEmpty()
+            assertThat(favorites.getAll(parent, profileId).map { it.channelId }).containsExactly("1")
+        }
+    }
+
+    private fun viewer(uuid: String) = Viewer(uuid = uuid, name = uuid, createdAtMillis = 0).toEntity()
 
     @Test
     fun rejectsDuplicateUuid() = runTest {

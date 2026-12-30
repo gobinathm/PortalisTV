@@ -35,10 +35,8 @@ import io.github.gobinathm.portalistv.core.designsystem.component.tapToClick
 import io.github.gobinathm.portalistv.core.designsystem.theme.Spacing
 import io.github.gobinathm.portalistv.core.model.ALL_CATEGORIES
 import io.github.gobinathm.portalistv.core.model.CategoryNode
-import io.github.gobinathm.portalistv.core.model.FAVORITES_CATEGORY
 import io.github.gobinathm.portalistv.core.model.LiveCategory
 import io.github.gobinathm.portalistv.core.model.LiveChannel
-import io.github.gobinathm.portalistv.core.model.MY_LIST_CATEGORY
 import io.github.gobinathm.portalistv.core.model.VodCategory
 import io.github.gobinathm.portalistv.core.model.WatchProgress
 import io.github.gobinathm.portalistv.core.model.groupCategories
@@ -46,15 +44,10 @@ import kotlinx.coroutines.delay
 
 /** A short pause on a category before its channels load, so moving along the row doesn't load every one. */
 private const val PREVIEW_DELAY_MS = 300L
-private val ContinuePoster = DpSize(132.dp, 198.dp)
+internal val HomePoster = DpSize(132.dp, 198.dp)
 private const val REMOVED_ALPHA = 0.5f
 
-/** A row's [id] and whether it is the first on the screen, for where [focus] goes. */
-internal data class RowPlace(val id: String, val focus: HomeFocus, val isFirst: Boolean) {
-    fun key(cardId: String): String = "$id/$cardId"
-}
-
-/** A row of live channels, such as the favorites chosen for Home or the recently watched ones. */
+/** A row of live channels, such as the recently watched ones. */
 @Composable
 internal fun ChannelsRow(
     row: HomeRow,
@@ -82,14 +75,10 @@ internal fun ChannelsRow(
     }
 }
 
-/**
- * Live TV categories, with Favorites after all channels when there are any; the one focused fills
- * the row below with its channels.
- */
+/** Live TV categories; the one focused fills the row below with its channels. */
 @Composable
 internal fun CategoriesRow(
     categories: List<LiveCategory>,
-    hasFavorites: Boolean,
     actions: HomeActions,
     focus: HomeFocus,
     isFirst: Boolean,
@@ -102,14 +91,7 @@ internal fun CategoriesRow(
         onFocused(category)
     }
     // One card per group (e.g. all the Tamil categories), so the row stays short.
-    val nodes = remember(categories, hasFavorites) {
-        val grouped = groupedWithAllFirst(categories) { it.title }
-        if (hasFavorites) {
-            grouped.take(1) + CategoryNode.Single(LiveCategory(FAVORITES_CATEGORY, "", adult = false)) + grouped.drop(1)
-        } else {
-            grouped
-        }
-    }
+    val nodes = remember(categories) { groupedWithAllFirst(categories) { it.title } }
     val title = stringResource(R.string.home_row_live)
     val key: (CategoryNode<LiveCategory>) -> String = { it.key { category -> category.id } }
     CardRow(HomeRow.LIVE_TV.name, title, nodes, key, focus, isFirst) { node, modifier, opening ->
@@ -163,7 +145,7 @@ internal fun ContinueWatchingRow(
             },
             onLongClick = { if (!removed) continueActions.onHold(progress) },
             modifier = if (removed) modifier.alpha(REMOVED_ALPHA).onFocusLost(continueActions.onMovedOn) else modifier,
-            size = ContinuePoster,
+            size = HomePoster,
             subtitle = if (removed) removedText else progress.subtitle,
             progress = progress.fraction.takeUnless { removed },
         )
@@ -202,16 +184,11 @@ internal fun VodFailedRow(retrying: Boolean, onRetry: () -> Unit) {
 @Composable
 internal fun VodCategoriesRow(
     categories: List<VodCategory>,
-    myListCount: Int,
     actions: HomeActions,
     focus: HomeFocus,
     isFirst: Boolean,
 ) {
-    // Browse On Demand and My list first, then the portal's categories grouped.
-    val nodes = remember(categories) {
-        val (pinned, portal) = categories.partition { it.id == MY_LIST_CATEGORY || it.id == ALL_CATEGORIES }
-        pinned.map { CategoryNode.Single(it) } + groupCategories(portal) { it.title }
-    }
+    val nodes = remember(categories) { groupedWithAllFirst(categories) { it.title } }
     val title = stringResource(R.string.home_row_vod)
     val key: (CategoryNode<VodCategory>) -> String = { it.key { category -> category.id } }
     CardRow(HomeRow.ON_DEMAND.name, title, nodes, key, focus, isFirst) { node, modifier, opening ->
@@ -219,9 +196,6 @@ internal fun VodCategoriesRow(
         val label = when {
             node is CategoryNode.Group -> node.title
             first.id == ALL_CATEGORIES -> stringResource(R.string.home_vod_all)
-            first.id == MY_LIST_CATEGORY && myListCount > 0 ->
-                stringResource(R.string.home_my_list_count, stringResource(R.string.home_my_list), myListCount)
-            first.id == MY_LIST_CATEGORY -> stringResource(R.string.home_my_list)
             else -> first.title
         }
         CategoryTile(
@@ -282,7 +256,7 @@ internal fun PreviewRow(
  * opening something, so that coming back lands on the same card.
  */
 @Composable
-private fun <T> CardRow(
+internal fun <T> CardRow(
     row: String,
     title: String,
     items: List<T>,
@@ -316,6 +290,5 @@ private fun <T> CardRow(
 @Composable
 internal fun categoryLabel(category: LiveCategory): String = when (category.id) {
     ALL_CATEGORIES -> stringResource(R.string.home_all_channels)
-    FAVORITES_CATEGORY -> stringResource(R.string.home_row_favorites)
     else -> category.title
 }

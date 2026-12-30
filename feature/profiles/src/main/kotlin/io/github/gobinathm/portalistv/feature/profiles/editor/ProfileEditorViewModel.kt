@@ -41,8 +41,6 @@ data class EditorUiState(
     val generatedMac: Secret? = null,
     /** A plain HTTP address entered and not yet agreed to. */
     val insecureUrl: String? = null,
-    /** The new profile just saved, ready to open. */
-    val createdId: Long? = null,
 ) {
     val hasUnsavedChanges: Boolean get() = !finished && draft != original
 
@@ -182,15 +180,14 @@ class ProfileEditorViewModel @Inject constructor(
     private fun persist(draft: Profile) {
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
-            val savedId = runCatching { repository.save(draft) }
+            val saved = runCatching { repository.save(draft) }
                 .onFailure { Log.e(TAG, it) { "Profile could not be saved" } }
-                .getOrNull()
+                .isSuccess
             _state.update {
                 it.copy(
                     busy = false,
-                    finished = savedId != null,
-                    saveFailed = savedId == null,
-                    createdId = savedId?.takeIf { profileId == 0L },
+                    finished = saved,
+                    saveFailed = !saved,
                 )
             }
         }

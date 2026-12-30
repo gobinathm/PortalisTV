@@ -16,7 +16,7 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Where each profile stopped in movies and episodes. */
+/** Where whoever is watching ([ViewerSession]) stopped in a portal's movies and episodes. */
 interface WatchProgressRepository {
     /** One entry per movie or series (its latest episode) that isn't finished, most recent first. */
     fun continueWatching(profileId: Long): Flow<List<WatchProgress>>
@@ -37,24 +37,34 @@ class LocalWatchProgressRepository @Inject constructor(
     // Lazy for the same reason as in LocalProfileRepository: opening the database needs the Keystore.
     private val database: dagger.Lazy<PortalisDatabase>,
     @param:IoDispatcher private val io: CoroutineDispatcher,
+    private val session: ViewerSession,
 ) : WatchProgressRepository {
     private val dao get() = database.get().watchProgressDao()
 
     override fun continueWatching(profileId: Long): Flow<List<WatchProgress>> =
-        flow { emitAll(dao.observe(profileId)) }
+        session.observe(emptyList()) { viewer -> flow { emitAll(dao.observe(viewer.id, profileId)) } }
             .map { rows -> continueWatching(rows.map { it.toModel() }) }
             .flowOn(io)
 
     override fun forItem(profileId: Long, itemId: String): Flow<List<WatchProgress>> =
-        flow { emitAll(dao.observeItem(profileId, itemId)) }.map { rows -> rows.map { it.toModel() } }.flowOn(io)
+        session.observe(emptyList()) { viewer -> flow { emitAll(dao.observeItem(viewer.id, profileId, itemId)) } }
+            .map { rows -> rows.map { it.toModel() } }
+            .flowOn(io)
 
-    override suspend fun get(profileId: Long, playback: VodPlayback): WatchProgress? =
-        withContext(io) { dao.get(profileId, playback.itemId, playback.episodeId.orEmpty())?.toModel() }
+    override suspend fun get(profileId: Long, playback: VodPlayback): WatchProgress? = withContext(io) {
+        val viewerId = session.current()?.id ?: return@withContext null
+        dao.get(viewerId, profileId, playback.itemId, playback.episodeId.orEmpty())?.toModel()
+    }
 
-    override suspend fun save(profileId: Long, progress: WatchProgress) =
-        withContext(io) { dao.upsert(progress.toEntity(profileId)) }
+    override suspend fun save(profileId: Long, progress: WatchProgress) = withContext(io) {
+        val viewerId = session.current()?.id ?: return@withContext
+        dao.upsert(progress.toEntity(viewerId, profileId))
+    }
 
-    override suspend fun forget(profileId: Long, itemId: String) = withContext(io) { dao.deleteItem(profileId, itemId) }
+    override suspend fun forget(profileId: Long, itemId: String) = withContext(io) {
+        val viewerId = session.current()?.id ?: return@withContext
+        dao.deleteItem(viewerId, profileId, itemId)
+    }
 
     companion object {
         const val CONTINUE_WATCHING_LIMIT = 20

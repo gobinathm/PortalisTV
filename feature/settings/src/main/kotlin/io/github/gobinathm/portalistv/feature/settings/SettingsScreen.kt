@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -34,31 +35,32 @@ import io.github.gobinathm.portalistv.core.player.labelRes
 
 private enum class Picker { BUFFER, DECODING, DEINTERLACE, ASPECT, AUDIO_LANGUAGE, SUBTITLE_LANGUAGE }
 
-/** [version] is the app's version name; [onAbout] opens the About screen. */
+/** [version] is the app's version name; [onPortal] and [onAbout] open those screens. */
 @Composable
 fun SettingsScreen(
     version: String,
+    onPortal: () -> Unit,
     onAbout: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
-    val profiles by viewModel.profiles.collectAsStateWithLifecycle()
-    settings?.let { SettingsContent(it, profiles, viewModel, version, onAbout, modifier) }
+    val portalName by viewModel.portalName.collectAsStateWithLifecycle()
+    settings?.let { SettingsContent(it, portalName, viewModel, version, onPortal, onAbout, modifier) }
 }
 
 @Composable
 private fun SettingsContent(
     settings: AppSettings,
-    profiles: List<StartProfile>,
+    portalName: String?,
     viewModel: SettingsViewModel,
     version: String,
+    onPortal: () -> Unit,
     onAbout: () -> Unit,
     modifier: Modifier,
 ) {
     val player = settings.player
     var picker by remember { mutableStateOf<Picker?>(null) }
-    var pickingStartProfile by remember { mutableStateOf(false) }
     val firstRow = remember { FocusRequester() }
     LazyColumn(
         modifier = modifier
@@ -67,30 +69,16 @@ private fun SettingsContent(
         contentPadding = PaddingValues(horizontal = Spacing.screenHorizontal, vertical = Spacing.screenVertical),
     ) {
         item { Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.displayMedium) }
-        appearanceRows(settings, viewModel, firstRow)
+        portalRows(portalName, onPortal, firstRow)
+        appearanceRows(settings, viewModel)
         homeRowRows(settings, viewModel)
         playbackRows(player, viewModel, onPick = { picker = it })
         remoteKeyRows(settings.keyBindings, viewModel)
         backgroundRows(settings, viewModel)
         item(key = "parental") { ParentalSection(settings, viewModel) }
-        // With one profile there is nothing to choose: it always opens.
-        if (profiles.size > 1) startRows(settings, profiles, onPick = { pickingStartProfile = true })
         aboutRows(version, onAbout)
     }
     LaunchedEffect(Unit) { runCatching { firstRow.requestFocus() } }
-    if (pickingStartProfile) {
-        ChoiceDialog(
-            title = stringResource(R.string.settings_start_profile),
-            options = listOf(ChoiceOption("", stringResource(R.string.settings_start_profile_ask))) +
-                profiles.map { ChoiceOption(it.uuid, it.name) },
-            selectedKey = settings.startProfileUuid.orEmpty(),
-            onSelect = { key ->
-                viewModel.setStartProfile(key.ifEmpty { null })
-                pickingStartProfile = false
-            },
-            onDismiss = { pickingStartProfile = false },
-        )
-    }
     picker?.let { current ->
         SettingPicker(current, player, onUpdate = viewModel::updatePlayer, onDismiss = { picker = null })
     }
@@ -175,14 +163,14 @@ private fun LazyListScope.backgroundRows(settings: AppSettings, viewModel: Setti
     }
 }
 
-private fun LazyListScope.startRows(settings: AppSettings, profiles: List<StartProfile>, onPick: () -> Unit) {
-    item { SectionHeader(stringResource(R.string.settings_section_start)) }
+private fun LazyListScope.portalRows(portalName: String?, onPortal: () -> Unit, firstRow: FocusRequester) {
+    item { SectionHeader(stringResource(R.string.settings_section_portal)) }
     item {
         ValueRow(
-            label = stringResource(R.string.settings_start_profile),
-            value = profiles.firstOrNull { it.uuid == settings.startProfileUuid }?.name
-                ?: stringResource(R.string.settings_start_profile_ask),
-            onClick = onPick,
+            label = portalName ?: stringResource(R.string.settings_portal_none),
+            value = stringResource(R.string.settings_portal_hint),
+            onClick = onPortal,
+            modifier = Modifier.focusRequester(firstRow),
         )
     }
 }

@@ -13,6 +13,8 @@ import io.github.gobinathm.portalistv.core.model.Portal
 import io.github.gobinathm.portalistv.core.model.Profile
 import io.github.gobinathm.portalistv.core.model.Proxy
 import io.github.gobinathm.portalistv.core.model.Secret
+import io.github.gobinathm.portalistv.core.model.Viewer
+import io.github.gobinathm.portalistv.core.model.ViewerAvatar
 import kotlinx.serialization.Serializable
 
 /**
@@ -25,11 +27,33 @@ internal data class BackupDocument(
     val version: Int,
     val exportedAtMillis: Long,
     val profiles: List<BackupProfile>,
+    /** Added later within version 1: older backups have none, and older apps ignore them. */
+    val viewers: List<BackupViewer> = emptyList(),
 ) {
     companion object {
         const val CURRENT_VERSION = 1
     }
 }
+
+/** A person; their history and lists are not backed up. */
+@Serializable
+internal data class BackupViewer(
+    val uuid: String,
+    val name: String,
+    val avatar: String,
+    val kids: Boolean = false,
+    val createdAtMillis: Long,
+)
+
+internal fun Viewer.toBackup() = BackupViewer(uuid, name, avatar.name, kids, createdAtMillis)
+
+internal fun BackupViewer.toModel() = Viewer(
+    uuid = uuid,
+    name = name,
+    avatar = ViewerAvatar.entries.firstOrNull { it.name == avatar } ?: ViewerAvatar.entries.first(),
+    kids = kids,
+    createdAtMillis = createdAtMillis,
+)
 
 @Serializable
 internal data class BackupProfile(

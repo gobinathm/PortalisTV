@@ -73,11 +73,11 @@ internal sealed interface EditorDialog {
     data object Unsaved : EditorDialog
 }
 
-/** Edits a profile, or creates one: [onCreated] gets a new profile's id, [onDone] is any other way out. */
+/** Edits a portal, or sets one up: [onDone] once it is saved or deleted, [onDiscard] to leave it as it was. */
 @Composable
 fun ProfileEditorScreen(
     onDone: () -> Unit,
-    onCreated: (profileId: Long) -> Unit,
+    onDiscard: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProfileEditorViewModel = hiltViewModel(),
 ) {
@@ -85,9 +85,7 @@ fun ProfileEditorScreen(
     var dialog by remember { mutableStateOf<EditorDialog?>(null) }
     val firstField = remember { FocusRequester() }
 
-    LaunchedEffect(state.finished) {
-        if (state.finished) state.createdId?.let(onCreated) ?: onDone()
-    }
+    LaunchedEffect(state.finished) { if (state.finished) onDone() }
     val draft = state.draft ?: return
 
     val urlTitle = stringResource(R.string.field_portal_url)
@@ -117,7 +115,7 @@ fun ProfileEditorScreen(
             // If something is missing the form stays open: show it from the top, where that is.
             scope.launch { listState.scrollToItem(0) }
         },
-        onDiscard = onDone,
+        onDiscard = onDiscard,
         onDismiss = { dialog = null },
     )
     InsecureUrlDialog(state.insecureUrl, onAllow = viewModel::allowInsecureUrl) { url ->

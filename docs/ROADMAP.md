@@ -60,6 +60,7 @@ Foundation first: no user-facing feature is built until security, storage, CI an
 - [x] Catch-up: go left in the TV guide to past programmes and play them, with pause and skipping, on portals that keep them
 - [x] Home and the channel list keep their place: Back returns to the tile, card or channel that was opened
 - [x] A large On demand language opens faster: titles show as its categories load, a few at a time, instead of after all of them, and the category lists Home loaded are reused (Hindi, timed on the TV: first titles after 3–4 s instead of 15–25)
+- [x] People profiles: the portal moved to Settings; each person has their own history, My list, favorites and recent channels, and an optional Kids switch (no adult content, PIN to leave)
 - [x] Player: the seek bar can be moved while the controls are showing; OK shows smaller controls without pausing
 - [ ] Meet the 16 ms [scrolling budget](ARCHITECTURE.md#performance-budget) everywhere (M4). Rows just off screen are now prepared between key presses: channel list P95 16.6 → 14.6 ms on the Google TV Streamer (one run each). By Android's own frame statistics, which count more of each frame, the On Demand grid went from 31 to 20 ms and the guide from 30–32 to 21–26 ms (two runs each way). Before that, rows that appeared in one frame spent most of it laying out text and drawing images, in the grid and the guide
 
@@ -80,6 +81,8 @@ No version assigned yet unless noted.
 - [ ] Android TV home-screen channels
 - [ ] Remote control from a phone (pairing code and TLS)
 - [ ] Google Play listing (possible; nothing in the architecture prevents it)
+- [ ] **Decide:** which shared settings become per person. Shared for now: theme and accent, Home row order, remote buttons, audio and subtitle languages. Decide after two weeks of family use of people profiles, or before the v1.1 tag, whichever comes first. Move a setting only if two people actually change it back and forth; audio and subtitle languages are the likeliest, remote buttons the least (one remote)
+- [ ] Decide with it: back up each person's history, My list and favorites too (backups carry portals and people today)
 - [ ] Decide: Media3/ExoPlayer as a second player engine (v1 or later; libVLC and the external-player option cover playback today)
 - [ ] **v2 (or never):** additional content sources (M3U, Xtream), behind the existing `ContentSource` interface
 - [x] Channel logos for your own build, matched by name in the iptv-org database at build time (`tools/logo-pack`); never committed, optional per build

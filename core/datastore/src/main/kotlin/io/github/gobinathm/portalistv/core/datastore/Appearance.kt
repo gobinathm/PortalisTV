@@ -6,7 +6,10 @@ enum class AppTheme { DARK, OLED_BLACK, DIM }
 /** The one saturated color in the UI. */
 enum class AccentColor { AZURE, CORAL, MINT, AMBER, ORCHID }
 
-/** The content rows on Home in their default order; they can be reordered and hidden. */
+/**
+ * The content rows on Home in their default order; they can be reordered and hidden. [FAVORITES] is My
+ * list, channels and titles alike; it keeps the name it is stored under.
+ */
 enum class HomeRow { CONTINUE_WATCHING, ON_DEMAND, FAVORITES, RECENT_CHANNELS, LIVE_TV }
 
 data class HomeRowSetting(val row: HomeRow, val visible: Boolean = true)

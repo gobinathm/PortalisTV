@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions") // One function per group of screens, and the routes they share.
+
 package io.github.gobinathm.portalistv
 
 import androidx.compose.animation.AnimatedContentTransitionScope
@@ -7,6 +9,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -18,7 +22,6 @@ import androidx.navigation.toRoute
 import io.github.gobinathm.portalistv.core.model.ALL_CATEGORIES
 import io.github.gobinathm.portalistv.core.model.FAVORITES_CATEGORY
 import io.github.gobinathm.portalistv.core.model.LiveChannel
-import io.github.gobinathm.portalistv.core.model.MY_LIST_CATEGORY
 import io.github.gobinathm.portalistv.core.model.Programme
 import io.github.gobinathm.portalistv.core.model.RECENT_CATEGORY
 import io.github.gobinathm.portalistv.core.model.VodCategory
@@ -31,7 +34,10 @@ import io.github.gobinathm.portalistv.feature.live.LiveScreen
 import io.github.gobinathm.portalistv.feature.player.PlayerScreen
 import io.github.gobinathm.portalistv.feature.profiles.editor.ProfileEditorScreen
 import io.github.gobinathm.portalistv.feature.profiles.editor.ProfileEditorViewModel
-import io.github.gobinathm.portalistv.feature.profiles.list.ProfilesScreen
+import io.github.gobinathm.portalistv.feature.profiles.portals.PortalsScreen
+import io.github.gobinathm.portalistv.feature.profiles.viewers.ViewerEditorScreen
+import io.github.gobinathm.portalistv.feature.profiles.viewers.ViewersActions
+import io.github.gobinathm.portalistv.feature.profiles.viewers.ViewersScreen
 import io.github.gobinathm.portalistv.feature.settings.AboutScreen
 import io.github.gobinathm.portalistv.feature.settings.ParentalGate
 import io.github.gobinathm.portalistv.feature.settings.SettingsScreen
@@ -43,8 +49,17 @@ import io.github.gobinathm.portalistv.feature.vod.VodHomeScreen
 import io.github.gobinathm.portalistv.feature.vod.VodPlayRequest
 import kotlinx.serialization.Serializable
 
+/** "Who's watching?", where the app starts. */
 @Serializable
-private data object ProfilesRoute
+private data object ViewersRoute
+
+/** Edits a person, or adds one when [viewerId] is 0. The name is ViewerEditorViewModel's argument key. */
+@Serializable
+private data class ViewerEditorRoute(val viewerId: Long = 0)
+
+/** Settings > Portal. */
+@Serializable
+private data object PortalsRoute
 
 @Serializable
 private data object SettingsRoute
@@ -53,7 +68,7 @@ private data object SettingsRoute
 private data object AboutRoute
 
 /**
- * Edits a profile, or creates one when [profileId] is 0. The property name is the argument key
+ * Edits a portal, or sets one up when [profileId] is 0. The property name is the argument key
  * that [ProfileEditorViewModel.PROFILE_ID_ARG] reads.
  */
 @Serializable
@@ -180,47 +195,23 @@ fun PortalisNavHost() {
     val navController = rememberNavController()
     NavHost(
         navController = navController,
-        startDestination = ProfilesRoute,
+        startDestination = ViewersRoute,
         // Going back uses these too.
         enterTransition = { enter() },
         exitTransition = { exit() },
     ) {
-        composable<ProfilesRoute> {
-            ProfilesScreen(
-                onOpen = { id -> navController.navigate(HomeRoute(id)) },
-                onEdit = { id -> navController.navigate(ProfileEditorRoute(id)) },
-                onAdd = { navController.navigate(ProfileEditorRoute()) },
-                onSettings = { navController.navigate(SettingsRoute) },
-            )
-        }
-        composable<SettingsRoute> {
-            ParentalGate(onLeave = { navController.popBackStack() }) {
-                SettingsScreen(
-                    version = BuildConfig.VERSION_NAME,
-                    onAbout = { navController.navigate(AboutRoute) },
-                )
-            }
-        }
-        composable<AboutRoute> { AboutScreen(version = BuildConfig.VERSION_NAME) }
-        composable<ProfileEditorRoute> {
-            ParentalGate(onLeave = { navController.popBackStack() }) {
-                ProfileEditorScreen(
-                    onDone = { navController.popBackStack() },
-                    // Straight to the new profile's Home, with the profile picker behind it.
-                    onCreated = { id -> navController.navigate(HomeRoute(id)) { popUpTo<ProfilesRoute>() } },
-                )
-            }
-        }
+        viewers(navController)
+        settings(navController)
         home(navController)
         liveTv(navController)
         onDemand(navController)
     }
 }
 
-/** The On Demand page, at [category]'s row. My list and adult categories have none and open their posters. */
+/** The On Demand page, at [category]'s row. An adult category has none and opens its posters. */
 private fun NavController.openVodCategory(profileId: Long, category: VodCategory) = when {
     category.id == ALL_CATEGORIES -> navigate(VodHomeRoute(profileId))
-    category.id == MY_LIST_CATEGORY || category.adult -> navigate(VodRoute(profileId, category.id))
+    category.adult -> navigate(VodRoute(profileId, category.id))
     else -> navigate(VodHomeRoute(profileId, startCategoryId = category.id))
 }
 
@@ -244,6 +235,7 @@ private fun NavGraphBuilder.home(navController: NavController) {
                     navController.navigate(PlayerRoute(profileId, categoryId, page = 1, channelId = channel.id))
                 },
                 onResume = { progress -> navController.navigate(progress.toRoute(profileId)) },
+                onOpenTitle = { title -> navController.navigate(VodDetailRoute(profileId, title.id)) },
                 onOpenVodCategory = { category -> navController.openVodCategory(profileId, category) },
                 onOpenVodGroup = { key -> navController.navigate(VodRoute(profileId, groupKey = key)) },
                 onSearch = { navController.navigate(SearchRoute(profileId)) },
@@ -252,6 +244,64 @@ private fun NavGraphBuilder.home(navController: NavController) {
                 onEditProfile = { navController.navigate(ProfileEditorRoute(profileId)) },
             ),
         )
+    }
+}
+
+private const val KEY_REOPEN = "reopen"
+
+/** Opens Home afresh for whoever was watching, after the portal behind it changed. */
+private fun NavController.reopenHome() {
+    getBackStackEntry<ViewersRoute>().savedStateHandle[KEY_REOPEN] = true
+    popBackStack<ViewersRoute>(inclusive = false)
+}
+
+private fun NavGraphBuilder.viewers(navController: NavController) {
+    composable<ViewersRoute> { entry ->
+        val reopen by entry.savedStateHandle.getStateFlow(KEY_REOPEN, false).collectAsStateWithLifecycle()
+        ViewersScreen(
+            ViewersActions(
+                onOpenHome = { portalId -> navController.navigate(HomeRoute(portalId)) },
+                onEditViewer = { id -> navController.navigate(ViewerEditorRoute(id)) },
+                onSetUpPortal = { navController.navigate(ProfileEditorRoute()) },
+                onSettings = { navController.navigate(SettingsRoute) },
+            ),
+            reopen = reopen,
+            onReopened = { entry.savedStateHandle[KEY_REOPEN] = false },
+        )
+    }
+    composable<ViewerEditorRoute> {
+        ParentalGate(onLeave = { navController.popBackStack() }) {
+            ViewerEditorScreen(onDone = { navController.popBackStack() })
+        }
+    }
+}
+
+private fun NavGraphBuilder.settings(navController: NavController) {
+    composable<SettingsRoute> {
+        ParentalGate(onLeave = { navController.popBackStack() }) {
+            SettingsScreen(
+                version = BuildConfig.VERSION_NAME,
+                onPortal = { navController.navigate(PortalsRoute) },
+                onAbout = { navController.navigate(AboutRoute) },
+            )
+        }
+    }
+    composable<AboutRoute> { AboutScreen(version = BuildConfig.VERSION_NAME) }
+    composable<PortalsRoute> {
+        ParentalGate(onLeave = { navController.popBackStack() }) {
+            PortalsScreen(
+                onEdit = { id -> navController.navigate(ProfileEditorRoute(id)) },
+                onChanged = navController::reopenHome,
+            )
+        }
+    }
+    composable<ProfileEditorRoute> {
+        ParentalGate(onLeave = { navController.popBackStack() }) {
+            ProfileEditorScreen(
+                onDone = navController::reopenHome,
+                onDiscard = { navController.popBackStack() },
+            )
+        }
     }
 }
 

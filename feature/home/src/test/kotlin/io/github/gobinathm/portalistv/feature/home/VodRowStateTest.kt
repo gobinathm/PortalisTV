@@ -2,7 +2,6 @@ package io.github.gobinathm.portalistv.feature.home
 
 import com.google.common.truth.Truth.assertThat
 import io.github.gobinathm.portalistv.core.model.ALL_CATEGORIES
-import io.github.gobinathm.portalistv.core.model.MY_LIST_CATEGORY
 import io.github.gobinathm.portalistv.core.model.VodCategory
 import org.junit.Test
 
@@ -13,8 +12,8 @@ class VodRowStateTest {
     private fun HomeUiState.ids() = vodCategories.map { it.id }
 
     @Test
-    fun `the row starts with the tiles that need no portal, and the categories join behind them`() {
-        assertThat(loading.ids()).containsExactly(ALL_CATEGORIES, MY_LIST_CATEGORY).inOrder()
+    fun `the row starts with the tile that needs no portal, and the categories join behind it`() {
+        assertThat(loading.ids()).containsExactly(ALL_CATEGORIES)
         assertThat(loading.vodLoaded(listOf(hindi)).ids()).isEqualTo(loading.ids() + "7")
     }
 

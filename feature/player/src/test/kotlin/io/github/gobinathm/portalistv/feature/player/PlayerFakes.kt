@@ -141,17 +141,11 @@ internal object FakeFavorites : FavoritesRepository {
 
     override suspend fun getChannels(profileId: Long): List<LiveChannel> = emptyList()
 
-    override fun homeChannels(profileId: Long): Flow<List<LiveChannel>> = flowOf(emptyList())
-
-    override fun homeIds(profileId: Long): Flow<Set<String>> = flowOf(emptySet())
-
     override suspend fun toggle(profileId: Long, channel: LiveChannel): Boolean = true
 
     override suspend fun add(profileId: Long, channel: LiveChannel) = Unit
 
     override suspend fun remove(profileId: Long, channelId: String) = Unit
-
-    override suspend fun setOnHome(profileId: Long, channelId: String, onHome: Boolean) = Unit
 }
 
 internal object FakeRecents : RecentChannelsRepository {
