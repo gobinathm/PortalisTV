@@ -74,6 +74,31 @@ class ProfileBackupTest {
     }
 
     @Test
+    fun `an import that fails partway changes nothing`() = runTest {
+        val target = InMemoryProfileRepository()
+        target.save(TestProfiles.minimal().copy(name = "Old name"))
+        val file = exportFrom(TestProfiles.minimal().copy(name = "New name"), TestProfiles.full())
+        target.failOnUuid = TestProfiles.full().uuid
+
+        val error = runCatching { backup(target).import(ByteArrayInputStream(file), password) }
+
+        assertThat(error.exceptionOrNull()).isInstanceOf(IllegalStateException::class.java)
+        assertThat(target.all().map { it.name }).containsExactly("Old name")
+    }
+
+    @Test
+    fun `a profile listed twice is saved once, as its last entry`() = runTest {
+        // Two ids with one uuid, which only a file made elsewhere would have.
+        val file = exportFrom(TestProfiles.minimal().copy(name = "First"), TestProfiles.minimal().copy(name = "Last"))
+        val target = InMemoryProfileRepository()
+
+        val result = backup(target).import(ByteArrayInputStream(file), password)
+
+        assertThat(result).isEqualTo(ImportResult(added = 1, replaced = 1, skipped = 0))
+        assertThat(target.all().single().name).isEqualTo("Last")
+    }
+
+    @Test
     fun `a wrong password imports nothing`() = runTest {
         val file = exportFrom(TestProfiles.minimal())
         val target = InMemoryProfileRepository()
@@ -107,6 +132,9 @@ private class InMemoryProfileRepository : ProfileRepository {
     private val store = MutableStateFlow<Map<Long, Profile>>(emptyMap())
     private var nextId = 1L
 
+    /** Saving the profile with this uuid fails. */
+    var failOnUuid: String? = null
+
     fun all() = store.value.values.toList()
 
     override val profiles: Flow<List<Profile>> = store.map { it.values.toList() }
@@ -116,9 +144,15 @@ private class InMemoryProfileRepository : ProfileRepository {
     override suspend fun getByUuid(uuid: String) = store.value.values.firstOrNull { it.uuid == uuid }
 
     override suspend fun save(profile: Profile): Long {
+        check(profile.uuid != failOnUuid) { "disk full" }
         val id = if (profile.id == 0L) nextId++ else profile.id
         store.value += id to profile.copy(id = id)
         return id
+    }
+
+    override suspend fun saveAll(profiles: List<Profile>) {
+        val before = store.value
+        runCatching { profiles.forEach { save(it) } }.onFailure { store.value = before }.getOrThrow()
     }
 
     override suspend fun delete(id: Long) {

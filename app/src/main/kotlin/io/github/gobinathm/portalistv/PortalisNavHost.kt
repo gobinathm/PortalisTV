@@ -1,7 +1,15 @@
 package io.github.gobinathm.portalistv
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -27,6 +35,7 @@ import io.github.gobinathm.portalistv.feature.profiles.list.ProfilesScreen
 import io.github.gobinathm.portalistv.feature.settings.AboutScreen
 import io.github.gobinathm.portalistv.feature.settings.ParentalGate
 import io.github.gobinathm.portalistv.feature.settings.SettingsScreen
+import io.github.gobinathm.portalistv.feature.vod.SearchScreen
 import io.github.gobinathm.portalistv.feature.vod.VodBrowseScreen
 import io.github.gobinathm.portalistv.feature.vod.VodDetailScreen
 import io.github.gobinathm.portalistv.feature.vod.VodHomeActions
@@ -74,6 +83,10 @@ private data class VodRoute(
     val groupKey: String? = null,
     val search: String? = null,
 )
+
+/** Search over channels and titles. The name matches SearchViewModel's arg. */
+@Serializable
+private data class SearchRoute(val profileId: Long)
 
 /** Names match VodDetailViewModel's args. */
 @Serializable
@@ -143,11 +156,35 @@ private data class GuideRoute(val profileId: Long, val categoryId: String)
 @Serializable
 private data class PlayerRoute(val profileId: Long, val categoryId: String, val page: Int, val channelId: String)
 
+/** How long one screen fades into the next; what NavHost does on its own. */
+private const val FADE_MS = 700
+
+private typealias ScreenChange = AnimatedContentTransitionScope<NavBackStackEntry>
+
+/**
+ * To or from the player. Video has a surface of its own that can't fade, and drawing the next screen
+ * while the video still runs drops frames, so these changes are a plain cut.
+ */
+private val ScreenChange.isPlayer: Boolean
+    get() = listOf(initialState, targetState).any {
+        it.destination.hasRoute<PlayerRoute>() || it.destination.hasRoute<VodPlayerRoute>()
+    }
+
+private fun ScreenChange.enter(): EnterTransition = if (isPlayer) EnterTransition.None else fadeIn(tween(FADE_MS))
+
+private fun ScreenChange.exit(): ExitTransition = if (isPlayer) ExitTransition.None else fadeOut(tween(FADE_MS))
+
 /** The app's screens. Feature modules never navigate themselves; they report intents here. */
 @Composable
 fun PortalisNavHost() {
     val navController = rememberNavController()
-    NavHost(navController = navController, startDestination = ProfilesRoute) {
+    NavHost(
+        navController = navController,
+        startDestination = ProfilesRoute,
+        // Going back uses these too.
+        enterTransition = { enter() },
+        exitTransition = { exit() },
+    ) {
         composable<ProfilesRoute> {
             ProfilesScreen(
                 onOpen = { id -> navController.navigate(HomeRoute(id)) },
@@ -167,35 +204,14 @@ fun PortalisNavHost() {
         composable<AboutRoute> { AboutScreen(version = BuildConfig.VERSION_NAME) }
         composable<ProfileEditorRoute> {
             ParentalGate(onLeave = { navController.popBackStack() }) {
-                ProfileEditorScreen(onDone = { navController.popBackStack() })
+                ProfileEditorScreen(
+                    onDone = { navController.popBackStack() },
+                    // Straight to the new profile's Home, with the profile picker behind it.
+                    onCreated = { id -> navController.navigate(HomeRoute(id)) { popUpTo<ProfilesRoute>() } },
+                )
             }
         }
-        composable<HomeRoute> { entry ->
-            val profileId = entry.toRoute<HomeRoute>().profileId
-            HomeScreen(
-                HomeActions(
-                    onOpenCategory = { category -> navController.navigate(LiveRoute(profileId, category.id)) },
-                    onPlayFavorite = { channel ->
-                        navController.navigate(
-                            PlayerRoute(profileId, FAVORITES_CATEGORY, page = 1, channelId = channel.id),
-                        )
-                    },
-                    onPlayRecent = { channel ->
-                        navController.navigate(
-                            PlayerRoute(profileId, RECENT_CATEGORY, page = 1, channelId = channel.id),
-                        )
-                    },
-                    onPlayChannel = { channel, categoryId ->
-                        navController.navigate(PlayerRoute(profileId, categoryId, page = 1, channelId = channel.id))
-                    },
-                    onResume = { progress -> navController.navigate(progress.toRoute(profileId)) },
-                    onOpenVodCategory = { category -> navController.openVodCategory(profileId, category) },
-                    onOpenVodGroup = { key -> navController.navigate(VodRoute(profileId, groupKey = key)) },
-                    onSwitchProfile = { navController.popBackStack() },
-                    onSettings = { navController.navigate(SettingsRoute) },
-                ),
-            )
-        }
+        home(navController)
         liveTv(navController)
         onDemand(navController)
     }
@@ -206,6 +222,37 @@ private fun NavController.openVodCategory(profileId: Long, category: VodCategory
     category.id == ALL_CATEGORIES -> navigate(VodHomeRoute(profileId))
     category.id == MY_LIST_CATEGORY || category.adult -> navigate(VodRoute(profileId, category.id))
     else -> navigate(VodHomeRoute(profileId, startCategoryId = category.id))
+}
+
+private fun NavGraphBuilder.home(navController: NavController) {
+    composable<HomeRoute> { entry ->
+        val profileId = entry.toRoute<HomeRoute>().profileId
+        HomeScreen(
+            HomeActions(
+                onOpenCategory = { category -> navController.navigate(LiveRoute(profileId, category.id)) },
+                onPlayFavorite = { channel ->
+                    navController.navigate(
+                        PlayerRoute(profileId, FAVORITES_CATEGORY, page = 1, channelId = channel.id),
+                    )
+                },
+                onPlayRecent = { channel ->
+                    navController.navigate(
+                        PlayerRoute(profileId, RECENT_CATEGORY, page = 1, channelId = channel.id),
+                    )
+                },
+                onPlayChannel = { channel, categoryId ->
+                    navController.navigate(PlayerRoute(profileId, categoryId, page = 1, channelId = channel.id))
+                },
+                onResume = { progress -> navController.navigate(progress.toRoute(profileId)) },
+                onOpenVodCategory = { category -> navController.openVodCategory(profileId, category) },
+                onOpenVodGroup = { key -> navController.navigate(VodRoute(profileId, groupKey = key)) },
+                onSearch = { navController.navigate(SearchRoute(profileId)) },
+                onSwitchProfile = { navController.popBackStack() },
+                onSettings = { navController.navigate(SettingsRoute) },
+                onEditProfile = { navController.navigate(ProfileEditorRoute(profileId)) },
+            ),
+        )
+    }
 }
 
 private fun NavGraphBuilder.liveTv(navController: NavController) {
@@ -252,6 +299,17 @@ private fun NavGraphBuilder.onDemand(navController: NavController) {
     composable<VodRoute> { entry ->
         val profileId = entry.toRoute<VodRoute>().profileId
         VodBrowseScreen(onOpen = { item -> navController.navigate(VodDetailRoute(profileId, item.id)) })
+    }
+    composable<SearchRoute> { entry ->
+        val profileId = entry.toRoute<SearchRoute>().profileId
+        SearchScreen(
+            // The search puts the channel first among the recent ones, so that's where it plays from.
+            onPlayChannel = { channel ->
+                navController.navigate(PlayerRoute(profileId, RECENT_CATEGORY, page = 1, channelId = channel.id))
+            },
+            onOpenTitle = { item -> navController.navigate(VodDetailRoute(profileId, item.id)) },
+            onExit = { navController.popBackStack() },
+        )
     }
     composable<VodDetailRoute> { entry ->
         val profileId = entry.toRoute<VodDetailRoute>().profileId

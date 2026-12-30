@@ -20,7 +20,9 @@ import io.github.gobinathm.portalistv.core.data.RecentChannelsRepository
 import io.github.gobinathm.portalistv.core.data.WatchProgressRepository
 import io.github.gobinathm.portalistv.core.data.WatchedRowsRepository
 import io.github.gobinathm.portalistv.core.data.WatchlistRepository
+import io.github.gobinathm.portalistv.core.data.source.ContentSources
 import io.github.gobinathm.portalistv.core.data.source.PortalConfig
+import io.github.gobinathm.portalistv.core.data.source.StalkerContentSources
 import io.github.gobinathm.portalistv.core.network.HttpClients
 import io.github.gobinathm.portalistv.core.security.PinHasher
 import kotlinx.coroutines.CoroutineDispatcher
@@ -52,6 +54,9 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindWatchProgressRepository(repository: LocalWatchProgressRepository): WatchProgressRepository
+
+    @Binds
+    abstract fun bindContentSources(sources: StalkerContentSources): ContentSources
 
     companion object {
         @Provides

@@ -15,7 +15,6 @@ enum class ProfileError {
     MAC_INVALID,
     PROXY_HOST_REQUIRED,
     PROXY_PORT_INVALID,
-    UDPXY_URL_INVALID,
 }
 
 private val macPattern = Regex("^[0-9A-F]{2}(:[0-9A-F]{2}){5}$")
@@ -38,9 +37,6 @@ fun Profile.validate(): Set<ProfileError> = buildSet {
     if (proxy.enabled) {
         if (proxy.host.isBlank()) add(ProfileError.PROXY_HOST_REQUIRED)
         if (proxy.port == null || proxy.port !in 1..MAX_PORT) add(ProfileError.PROXY_PORT_INVALID)
-    }
-    if (playback.udpxyEnabled && parseHttpUrl(playback.udpxyUrl.orEmpty()) == null) {
-        add(ProfileError.UDPXY_URL_INVALID)
     }
 }
 

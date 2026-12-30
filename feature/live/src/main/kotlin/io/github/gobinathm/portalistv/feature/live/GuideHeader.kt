@@ -79,7 +79,11 @@ private fun ProgrammeDetails(programme: Programme?, timeFormat: DateFormat, nowM
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        val hint = programme.catchupRef?.let { stringResource(R.string.guide_watch_again) }
+        val hint = when {
+            programme.catchupRef != null -> stringResource(R.string.guide_watch_again)
+            programme.startMillis > nowMillis -> stringResource(R.string.guide_later)
+            else -> null
+        }
         listOfNotNull(hint, programme.description).joinToString("  ·  ").takeIf { it.isNotEmpty() }?.let {
             Text(
                 it,

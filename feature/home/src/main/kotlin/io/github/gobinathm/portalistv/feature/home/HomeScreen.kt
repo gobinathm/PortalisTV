@@ -26,6 +26,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -41,7 +44,10 @@ import io.github.gobinathm.portalistv.core.designsystem.component.ActionDialog
 import io.github.gobinathm.portalistv.core.designsystem.component.ChoiceOption
 import io.github.gobinathm.portalistv.core.designsystem.component.FavoriteAction
 import io.github.gobinathm.portalistv.core.designsystem.component.FavoriteMenu
+import io.github.gobinathm.portalistv.core.designsystem.component.ReturnFocus
+import io.github.gobinathm.portalistv.core.designsystem.component.announced
 import io.github.gobinathm.portalistv.core.designsystem.component.backdrop
+import io.github.gobinathm.portalistv.core.designsystem.component.rememberReturnFocus
 import io.github.gobinathm.portalistv.core.designsystem.component.tapToClick
 import io.github.gobinathm.portalistv.core.designsystem.theme.PortalisTheme
 import io.github.gobinathm.portalistv.core.designsystem.theme.Radius
@@ -54,9 +60,6 @@ import io.github.gobinathm.portalistv.core.model.VodCategory
 import io.github.gobinathm.portalistv.core.model.WatchProgress
 
 private val StatusDotSize = 10.dp
-
-/** The row of the focused category's channels, which has no [HomeRow] of its own. */
-private const val PREVIEW_ROW = "preview"
 
 /** What the home screen can ask the app to do. */
 @Suppress("LongParameterList") // One callback per destination.
@@ -73,8 +76,12 @@ class HomeActions(
     val onOpenVodCategory: (VodCategory) -> Unit,
     /** A language or theme with adult categories only, by its group key: it has no row on the page. */
     val onOpenVodGroup: (groupKey: String) -> Unit,
+    /** Looks for channels and titles by name. */
+    val onSearch: () -> Unit,
     val onSwitchProfile: () -> Unit,
     val onSettings: () -> Unit,
+    /** The profile's connection settings, for when they are why the portal can't be reached. */
+    val onEditProfile: () -> Unit,
 ) {
     /** A language opens at its row, found by any category in it that isn't adult: those have no row. */
     internal fun openVod(node: CategoryNode<VodCategory>) = when (node) {
@@ -91,17 +98,43 @@ class HomeActions(
 fun HomeScreen(actions: HomeActions, modifier: Modifier = Modifier, viewModel: HomeViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val imageLoader by viewModel.imageLoader.collectAsStateWithLifecycle()
+    // Coming back from the editor tries the connection again, with whatever was changed.
+    var editing by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        viewModel.finishRemoval()
+        if (editing) {
+            editing = false
+            viewModel.retry()
+        }
+    }
+    LaunchedEffect(state.profileGone) { if (state.profileGone) actions.onSwitchProfile() }
     HomeContent(
         state,
         imageLoader,
         actions,
         onRetry = viewModel::retry,
+        onEditProfile = {
+            editing = true
+            actions.onEditProfile()
+        },
         onCategoryFocused = viewModel::previewCategory,
         onFavoriteAction = viewModel::onFavoriteAction,
-        onRemoveProgress = viewModel::removeFromContinueWatching,
+        progressActions = ProgressActions(
+            viewModel::removeFromContinueWatching,
+            viewModel::undoRemove,
+            viewModel::finishRemoval,
+        ),
+        onRetryOnDemand = viewModel::retryOnDemand,
         modifier = modifier,
     )
 }
+
+/** Taking a title off Continue watching, putting it back, and moving on from it. */
+private class ProgressActions(
+    val onRemove: (WatchProgress) -> Unit,
+    val onUndo: () -> Unit,
+    val onFinish: () -> Unit,
+)
 
 @Composable
 private fun HomeContent(
@@ -109,54 +142,87 @@ private fun HomeContent(
     imageLoader: ImageLoader?,
     actions: HomeActions,
     onRetry: () -> Unit,
+    onEditProfile: () -> Unit,
     onCategoryFocused: (LiveCategory) -> Unit,
     onFavoriteAction: (LiveChannel, FavoriteAction) -> Unit,
-    onRemoveProgress: (WatchProgress) -> Unit,
+    progressActions: ProgressActions,
+    onRetryOnDemand: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // The card focused last, kept while another screen is open so Back returns to it.
-    var lastCard by rememberSaveable { mutableStateOf<String?>(null) }
-    val focus = remember { HomeFocus(lastCard) { lastCard = it } }
-    // Hold OK on a channel or on Continue Watching opens a small menu for it.
-    var channelMenu by remember { mutableStateOf<LiveChannel?>(null) }
-    var progressMenu by remember { mutableStateOf<WatchProgress?>(null) }
+    val returning = rememberReturnFocus()
+    val focus = remember { HomeFocus(returning) }
+    val listState = rememberLazyListState()
+    val menus = remember { OpenMenus() }
     // The first focus goes to the first row that is shown and has something in it.
     val firstRow = state.rows.firstOrNull { row -> state.hasContent(row) }.takeIf { state.error == null }
-    val listState = rememberLazyListState()
     LazyColumn(
         state = listState,
         modifier = modifier
+            .onPreviewKeyEvent { event ->
+                val contentShown = firstRow != null || state.error != null
+                if (event.type == KeyEventType.KeyDown) focus.onKey(contentShown)
+                false
+            }
             .fillMaxSize()
             .backdrop(MaterialTheme.colorScheme),
         contentPadding = PaddingValues(vertical = Spacing.screenVertical),
         verticalArrangement = Arrangement.spacedBy(Spacing.xl),
     ) {
-        item(key = "header") { Header(state, actions) }
+        item(key = "header") { Header(state, actions, returning) }
         if (state.error != null) {
-            item(key = "error") { ErrorPanel(state, onRetry, focus.first) }
-        }
-        state.rows.filter { state.hasContent(it) }.forEach { row ->
-            val place = RowPlace(row.name, focus, isFirst = row == firstRow)
-            homeRow(row, state, imageLoader, actions, place, onCategoryFocused, { channelMenu = it }) {
-                progressMenu = it
+            item(key = "error") {
+                ErrorPanel(state, focus.startingOver(onRetry), focus.startingOver(onEditProfile), focus.first)
             }
         }
+        if (state.connecting && firstRow == null) item(key = "placeholder") { HomePlaceholder() }
+        val rowActions = RowActions(
+            onCategoryFocused,
+            // As in Live TV: holding OK adds a channel at once, and opens the menu of a favorite.
+            onHoldChannel = { channel ->
+                if (state.isFavorite(channel)) {
+                    menus.channel = channel
+                } else {
+                    onFavoriteAction(channel, FavoriteAction.ADD)
+                }
+            },
+            ContinueActions({ menus.progress = it }, progressActions.onUndo, progressActions.onFinish),
+            onRetryOnDemand = {
+                // The button goes away once it works; its row's first card takes the focus then.
+                focus.startOver()
+                focus.returning.open("${HomeRow.ON_DEMAND.name}/$ALL_CATEGORIES")
+                onRetryOnDemand()
+            },
+        )
+        state.rows.filter { state.isShown(it) }.forEach { row ->
+            homeRow(row, state, imageLoader, actions, focus, row == firstRow, rowActions)
+        }
     }
-    LaunchedEffect(state.error != null, firstRow) {
-        focus.request(scrollToTop = { listState.scrollToItem(0) })
+    LaunchedEffect(state.error != null, firstRow, state.vodFailed) {
+        focus.place(listState)
     }
-    HomeMenus(
-        state,
-        channelMenu,
-        progressMenu,
-        onFavoriteAction,
-        onRemoveProgress,
-        onClose = {
-            channelMenu = null
-            progressMenu = null
-        },
-    )
+    HomeMenus(state, menus, onFavoriteAction, progressActions.onRemove)
 }
+
+/** What the small menu opened by holding OK is for: a channel, a title in Continue watching, or neither. */
+private class OpenMenus {
+    var channel by mutableStateOf<LiveChannel?>(null)
+    var progress by mutableStateOf<WatchProgress?>(null)
+
+    fun close() {
+        channel = null
+        progress = null
+    }
+}
+
+private fun HomeUiState.isFavorite(channel: LiveChannel): Boolean = favorites.any { it.id == channel.id }
+
+/** What the rows do besides opening things. */
+private class RowActions(
+    val onCategoryFocused: (LiveCategory) -> Unit,
+    val onHoldChannel: (LiveChannel) -> Unit,
+    val continueWatching: ContinueActions,
+    val onRetryOnDemand: () -> Unit,
+)
 
 /** One of Home's rows, as chosen in Settings. */
 @Suppress("LongParameterList") // The row's content and what its cards can open.
@@ -165,49 +231,57 @@ private fun LazyListScope.homeRow(
     state: HomeUiState,
     imageLoader: ImageLoader?,
     actions: HomeActions,
-    place: RowPlace,
-    onCategoryFocused: (LiveCategory) -> Unit,
-    onChannelMenu: (LiveChannel) -> Unit,
-    onProgressMenu: (WatchProgress) -> Unit,
+    focus: HomeFocus,
+    isFirst: Boolean,
+    rowActions: RowActions,
 ) {
     when (row) {
         HomeRow.CONTINUE_WATCHING -> item(key = "continue") {
-            ContinueWatchingRow(state.continueWatching, imageLoader, actions, place) { onProgressMenu(it) }
+            ContinueWatchingRow(state, imageLoader, actions, focus, isFirst, rowActions.continueWatching)
         }
         HomeRow.FAVORITES -> item(key = "favorites") {
             ChannelsRow(
+                row,
                 stringResource(R.string.home_row_favorites),
                 state.homeFavorites,
                 imageLoader,
-                place,
+                focus,
+                isFirst,
                 onPlay = actions.onPlayFavorite,
-            ) { onChannelMenu(it) }
+                onLongClick = rowActions.onHoldChannel,
+            )
         }
         HomeRow.RECENT_CHANNELS -> item(key = "recent") {
             ChannelsRow(
+                row,
                 stringResource(R.string.home_row_recent),
                 state.recentChannels,
                 imageLoader,
-                place,
+                focus,
+                isFirst,
                 onPlay = actions.onPlayRecent,
-            ) { onChannelMenu(it) }
+                onLongClick = rowActions.onHoldChannel,
+                isFavorite = state::isFavorite,
+            )
         }
         HomeRow.LIVE_TV -> {
             item(key = "categories") {
                 val hasFavorites = state.favorites.isNotEmpty()
-                CategoriesRow(state.categories, hasFavorites, actions, place, onCategoryFocused)
+                CategoriesRow(state.categories, hasFavorites, actions, focus, isFirst, rowActions.onCategoryFocused)
             }
             // The focused category's channels stay right under the categories.
             state.preview?.takeIf { it.channels.isNotEmpty() }?.let { preview ->
-                item(key = PREVIEW_ROW) {
-                    PreviewRow(preview, imageLoader, actions, place.copy(id = PREVIEW_ROW, isFirst = false)) {
-                        onChannelMenu(it)
-                    }
+                item(key = "preview") {
+                    PreviewRow(preview, imageLoader, actions, focus, state::isFavorite, rowActions.onHoldChannel)
                 }
             }
         }
         HomeRow.ON_DEMAND -> item(key = "vod") {
-            VodCategoriesRow(state.vodCategories, state.myListCount, actions, place)
+            if (state.vodCategories.isEmpty()) {
+                VodFailedRow(state.vodRetrying, rowActions.onRetryOnDemand)
+            } else {
+                VodCategoriesRow(state.vodCategories, state.myListCount, actions, focus, isFirst)
+            }
         }
     }
 }
@@ -217,16 +291,15 @@ private fun LazyListScope.homeRow(
 @Suppress("LongParameterList") // The menu targets and their callbacks.
 private fun HomeMenus(
     state: HomeUiState,
-    channelMenu: LiveChannel?,
-    progressMenu: WatchProgress?,
+    menus: OpenMenus,
     onFavoriteAction: (LiveChannel, FavoriteAction) -> Unit,
     onRemoveProgress: (WatchProgress) -> Unit,
-    onClose: () -> Unit,
 ) {
-    channelMenu?.let { channel ->
+    val onClose = menus::close
+    menus.channel?.let { channel ->
         FavoriteMenu(
             channel = channel,
-            isFavorite = state.favorites.any { it.id == channel.id },
+            isFavorite = state.isFavorite(channel),
             onHome = state.homeFavorites.any { it.id == channel.id },
             onAction = { action ->
                 onFavoriteAction(channel, action)
@@ -235,7 +308,7 @@ private fun HomeMenus(
             onDismiss = onClose,
         )
     }
-    progressMenu?.let { progress ->
+    menus.progress?.let { progress ->
         ActionDialog(
             title = progress.title,
             actions = listOf(ChoiceOption(REMOVE, stringResource(R.string.home_continue_remove))),
@@ -250,29 +323,44 @@ private fun HomeMenus(
 
 private const val REMOVE = "remove"
 
-private fun HomeUiState.hasContent(row: HomeRow): Boolean = when (row) {
-    HomeRow.CONTINUE_WATCHING -> continueWatching.isNotEmpty()
-    HomeRow.FAVORITES -> homeFavorites.isNotEmpty()
-    HomeRow.RECENT_CHANNELS -> recentChannels.isNotEmpty()
-    HomeRow.LIVE_TV -> categories.isNotEmpty()
-    HomeRow.ON_DEMAND -> vodCategories.isNotEmpty()
-}
+/** The header's buttons, among the things Home can come back to. */
+private const val SETTINGS = "settings"
+private const val SEARCH = "search"
 
 @Composable
-private fun Header(state: HomeUiState, actions: HomeActions) {
+private fun Header(state: HomeUiState, actions: HomeActions, returning: ReturnFocus) {
+    val openSettings = {
+        returning.open(SETTINGS)
+        actions.onSettings()
+    }
+    val openSearch = {
+        returning.open(SEARCH)
+        actions.onSearch()
+    }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = Spacing.screenHorizontal),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text(state.profileName, style = MaterialTheme.typography.displayMedium, maxLines = 1)
+            Text(state.profileName, style = MaterialTheme.typography.headlineMedium, maxLines = 1)
             ConnectionStatus(state)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+            if (state.error == null) {
+                OutlinedButton(
+                    onClick = openSearch,
+                    modifier = with(returning) { Modifier.returnsTo(SEARCH) }.tapToClick(openSearch),
+                ) {
+                    Text(stringResource(R.string.home_search))
+                }
+            }
             OutlinedButton(onClick = actions.onSwitchProfile, modifier = Modifier.tapToClick(actions.onSwitchProfile)) {
                 Text(stringResource(R.string.home_switch_profile))
             }
-            OutlinedButton(onClick = actions.onSettings, modifier = Modifier.tapToClick(actions.onSettings)) {
+            OutlinedButton(
+                onClick = openSettings,
+                modifier = with(returning) { Modifier.returnsTo(SETTINGS) }.tapToClick(openSettings),
+            ) {
                 Text(stringResource(R.string.home_settings))
             }
         }
@@ -290,19 +378,30 @@ private fun ConnectionStatus(state: HomeUiState) {
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
         Box(Modifier.size(StatusDotSize).background(color, CircleShape))
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.announced(),
+        )
         if (state.notSecure) {
             Text(
                 stringResource(R.string.home_not_secure),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
+                // Brighter than the status beside it, but not red: that's for things that failed.
+                color = MaterialTheme.colorScheme.onSurface,
             )
         }
     }
 }
 
 @Composable
-private fun ErrorPanel(state: HomeUiState, onRetry: () -> Unit, retryFocus: FocusRequester) {
+private fun ErrorPanel(
+    state: HomeUiState,
+    onRetry: () -> Unit,
+    onEditProfile: () -> Unit,
+    retryFocus: FocusRequester,
+) {
     val error = state.error ?: return
     Column(
         Modifier
@@ -311,15 +410,24 @@ private fun ErrorPanel(state: HomeUiState, onRetry: () -> Unit, retryFocus: Focu
             .padding(Spacing.l),
         verticalArrangement = Arrangement.spacedBy(Spacing.m),
     ) {
-        Text(stringResource(error.messageRes()), style = MaterialTheme.typography.titleMedium)
+        Text(
+            stringResource(error.messageRes()),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.announced(),
+        )
         state.portalMessage?.let {
             Text(
                 stringResource(R.string.home_portal_says, it),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Button(onClick = onRetry, modifier = Modifier.focusRequester(retryFocus).tapToClick(onRetry)) {
-            Text(stringResource(R.string.home_retry))
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+            Button(onClick = onRetry, modifier = Modifier.focusRequester(retryFocus).tapToClick(onRetry)) {
+                Text(stringResource(R.string.home_retry))
+            }
+            OutlinedButton(onClick = onEditProfile, modifier = Modifier.tapToClick(onEditProfile)) {
+                Text(stringResource(R.string.home_edit_profile))
+            }
         }
     }
 }
@@ -354,11 +462,13 @@ private fun HomePreview() {
                 homeFavorites = listOf(LiveChannel("1", "Test Pattern", 1, null, "1", adult = false, playbackRef = "")),
             ),
             imageLoader = null,
-            actions = HomeActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}),
+            actions = HomeActions({}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}),
             onRetry = {},
+            onEditProfile = {},
             onCategoryFocused = {},
             onFavoriteAction = { _, _ -> },
-            onRemoveProgress = {},
+            progressActions = ProgressActions({}, {}, {}),
+            onRetryOnDemand = {},
         )
     }
 }

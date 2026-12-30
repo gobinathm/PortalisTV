@@ -1,5 +1,6 @@
 package io.github.gobinathm.portalistv.core.designsystem.component
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -18,7 +19,7 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** A setting that shows its current value and opens an editor when clicked. */
+/** A setting that shows its current value, and [hint] under it, and opens an editor when clicked. */
 @Composable
 fun ValueRow(
     label: String,
@@ -26,6 +27,7 @@ fun ValueRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     error: String? = null,
+    hint: String? = null,
 ) {
     ListItem(
         selected = false,
@@ -36,7 +38,10 @@ fun ValueRow(
             if (error != null) {
                 Text(error, color = MaterialTheme.colorScheme.error)
             } else {
-                Text(value, maxLines = 1)
+                Column {
+                    Text(value, maxLines = 1)
+                    hint?.let { Text(it) }
+                }
             }
         },
     )

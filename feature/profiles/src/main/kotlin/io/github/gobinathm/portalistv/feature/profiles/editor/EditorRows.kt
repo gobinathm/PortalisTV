@@ -16,18 +16,23 @@ internal const val CUSTOM_KEY = "custom"
 internal const val DEFAULT_KEY = "default"
 
 /** What the sections need: the draft, where to send changes, and how to open dialogs. */
+@Suppress("LongParameterList") // The draft and everything the rows can ask for.
 internal class EditorController(
     val draft: Profile,
     val catalog: DeviceCatalog,
     /** Errors to show; empty until the user tries to save. */
     val errors: Set<ProfileError>,
+    /** The MAC address is one this app generated, not the user's. */
+    val macMadeUp: Boolean,
     val viewModel: ProfileEditorViewModel,
     val open: (EditorDialog) -> Unit,
+    /** Opens the portal address for editing, starting from the text given. */
+    val editUrl: (String) -> Unit,
 ) {
     fun update(transform: (Profile) -> Profile) = viewModel.update(transform)
 }
 
-/** A row that edits a text value in a dialog. */
+/** A row that edits a text value in a dialog. [hint] shows in the dialog, [note] on the row itself. */
 @Composable
 internal fun TextRow(
     editor: EditorController,
@@ -40,6 +45,7 @@ internal fun TextRow(
     @StringRes hint: Int? = null,
     @StringRes emptyText: Int = R.string.editor_not_set,
     error: String? = null,
+    note: String? = null,
 ) {
     val title = stringResource(label)
     val hintText = hint?.let { stringResource(it) }
@@ -52,6 +58,7 @@ internal fun TextRow(
         label = title,
         value = shown,
         error = error,
+        hint = note,
         modifier = modifier,
         onClick = {
             editor.open(

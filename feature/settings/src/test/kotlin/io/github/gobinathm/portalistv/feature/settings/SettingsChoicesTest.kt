@@ -11,6 +11,8 @@ class SettingsChoicesTest {
         assertThat(formatSeconds(300)).isEqualTo("0.3")
         assertThat(formatSeconds(1500)).isEqualTo("1.5")
         assertThat(formatSeconds(10_000)).isEqualTo("10")
+        assertThat(formatSeconds(0)).isEqualTo("0")
+        assertThat(formatSeconds(1001)).isEqualTo("1.001")
     }
 
     @Test
@@ -26,5 +28,11 @@ class SettingsChoicesTest {
         assertThat(choices.all { it.code.length == 2 }).isTrue()
         assertThat(choices.map { it.name.lowercase() }).isInOrder()
         assertThat(choices).contains(LanguageChoice("ta", "Tamil"))
+    }
+
+    @Test
+    fun `language name falls back to an unknown code`() {
+        assertThat(languageName("zz", Locale.ENGLISH)).isEqualTo("zz")
+        assertThat(languageName("ta", Locale.ENGLISH)).isEqualTo("Tamil")
     }
 }

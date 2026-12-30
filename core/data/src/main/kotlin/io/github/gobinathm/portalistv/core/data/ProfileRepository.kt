@@ -27,6 +27,9 @@ interface ProfileRepository {
     /** Inserts a new profile (id 0) or updates an existing one. @return the profile's id. */
     suspend fun save(profile: Profile): Long
 
+    /** Saves every profile as [save] does, or none of them if one fails. */
+    suspend fun saveAll(profiles: List<Profile>)
+
     suspend fun delete(id: Long)
 }
 
@@ -48,13 +51,11 @@ class LocalProfileRepository @Inject constructor(
         withContext(io) { dao.getByUuid(uuid)?.toModel()?.registerSecrets() }
 
     override suspend fun save(profile: Profile): Long = withContext(io) {
-        profile.registerSecrets()
-        if (profile.id == 0L) {
-            dao.insert(profile.toEntity())
-        } else {
-            check(dao.update(profile.toEntity()) == 1) { "Profile ${profile.id} no longer exists" }
-            profile.id
-        }
+        dao.save(profile.registerSecrets().toEntity())
+    }
+
+    override suspend fun saveAll(profiles: List<Profile>) = withContext(io) {
+        dao.saveAll(profiles.map { it.registerSecrets().toEntity() })
     }
 
     override suspend fun delete(id: Long) = withContext(io) {

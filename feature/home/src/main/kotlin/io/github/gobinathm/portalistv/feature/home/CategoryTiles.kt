@@ -31,7 +31,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
@@ -49,6 +48,9 @@ private val PictureSize = 92.dp
 /** Film edges leave less room beside the name, so the picture is smaller. */
 private val FilmPictureSize = 72.dp
 private val IconSize = 56.dp
+
+/** In the top corner of a film tile, clear of a name on two lines. */
+private val FilmIconSize = 40.dp
 private const val PICTURE_ALPHA = 0.5f
 private const val LABEL_ALPHA = 0.85f
 
@@ -99,7 +101,7 @@ internal fun CategoryTile(
                 .drawBehind(decoration)
                 .padding(horizontal = if (film) FilmEdge else 0.dp),
         ) {
-            TilePicture(mark, if (film) FilmPictureSize else PictureSize)
+            TilePicture(mark, film)
             Column(
                 Modifier.fillMaxSize().padding(horizontal = if (film) Spacing.s else Spacing.m, vertical = Spacing.m),
                 verticalArrangement = Arrangement.SpaceBetween,
@@ -119,23 +121,24 @@ internal fun CategoryTile(
     }
 }
 
-/** The language's picture standing on the bottom edge, or the genre icon (or initials) at the side. */
+/** The language's picture standing on the bottom edge, or the genre icon (or initials) at the side or top corner. */
 @Composable
-private fun BoxScope.TilePicture(mark: CategoryMark, size: Dp) {
+private fun BoxScope.TilePicture(mark: CategoryMark, film: Boolean) {
     val art = (mark as? CategoryMark.Script)?.language?.art
     if (art != null) {
         Image(
             painterResource(art.picture),
             contentDescription = null,
             alpha = PICTURE_ALPHA,
-            modifier = Modifier.align(Alignment.BottomEnd).size(size),
+            modifier = Modifier.align(Alignment.BottomEnd).size(if (film) FilmPictureSize else PictureSize),
         )
     } else if (mark !is CategoryMark.Script) {
-        CategoryMarkView(
-            mark,
-            Modifier.align(Alignment.CenterEnd).padding(end = Spacing.m).alpha(PICTURE_ALPHA),
-            size = IconSize,
-        )
+        val place = if (film) {
+            Modifier.align(Alignment.TopEnd).padding(top = Spacing.m, end = Spacing.s)
+        } else {
+            Modifier.align(Alignment.CenterEnd).padding(end = Spacing.m)
+        }
+        CategoryMarkView(mark, place.alpha(PICTURE_ALPHA), size = if (film) FilmIconSize else IconSize)
     }
 }
 

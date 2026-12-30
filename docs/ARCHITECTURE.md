@@ -73,7 +73,7 @@ Screens consume a `ContentSource` interface (categories, channels, movies, serie
 | Portal credentials | Theft from storage or backup | SQLCipher DB, key wrapped by Android Keystore; excluded from cloud backup; exports only password-encrypted |
 | Credentials in transit | Interception | HTTPS default; HTTP only with explicit per-profile opt-in and a "Not secure" badge; no custom trust managers; optional trust-on-first-use certificate pinning |
 | App integrity | Malicious portal responses | No WebView and no JS bridge; stream URL scheme allow-list; response size limits |
-| Device | Abuse by other apps | Only the launcher activity exported; boot receiver opt-in and not exported |
+| Device | Abuse by other apps | Only the launcher activity exported |
 | Privacy | Leaks through logs | Redacting logger; verbose logs stripped from release builds |
 | Locks | PIN brute force | Salted slow hash; exponential back-off |
 | Supply chain | Compromised dependency or CI | Gradle dependency verification; wrapper validation; actions pinned to SHAs; least-privilege tokens; Dependabot, CodeQL, OSV-Scanner |

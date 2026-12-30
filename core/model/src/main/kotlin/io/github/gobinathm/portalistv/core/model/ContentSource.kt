@@ -21,6 +21,9 @@ interface ContentSource {
     /** One page of a category's channels. Pages start at 1. */
     suspend fun liveChannels(categoryId: String, page: Int): PagedResult<LiveChannel>
 
+    /** Every channel at once, for searching; a large answer, so browse with [liveChannels]. */
+    suspend fun allChannels(): List<LiveChannel> = emptyList()
+
     /** What's on [channel] now and next, oldest first. Empty when the source has no guide for it. */
     suspend fun nowNext(channel: LiveChannel): List<Programme> = emptyList()
 

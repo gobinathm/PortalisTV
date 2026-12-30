@@ -34,6 +34,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.IconButton
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import io.github.gobinathm.portalistv.core.designsystem.component.announced
 import io.github.gobinathm.portalistv.core.designsystem.component.tapToClick
 import io.github.gobinathm.portalistv.core.designsystem.theme.Spacing
 import io.github.gobinathm.portalistv.core.model.nowNext
@@ -41,6 +42,7 @@ import io.github.gobinathm.portalistv.core.player.PlaybackState
 import io.github.gobinathm.portalistv.core.player.PlaybackState.Status
 import io.github.gobinathm.portalistv.core.player.Player
 import io.github.gobinathm.portalistv.core.player.labelRes
+import kotlinx.coroutines.delay
 import java.util.Date
 
 private const val MILLIS_PER_SECOND = 1000L
@@ -253,22 +255,33 @@ private fun ControlButton(
     }
 }
 
-/** Loading, buffering and error messages in the middle of the screen. */
+/** Changing channels is often quicker than this, and then a message would only flash. */
+private const val STATUS_DELAY_MS = 500L
+
+/** Loading and buffering messages in the middle of the screen; [ProblemPanel] takes over when it fails. */
 @Composable
 internal fun PlaybackStatus(ui: PlayerUiState, playback: PlaybackState, modifier: Modifier = Modifier) {
     val message = when {
-        ui.noExternalPlayer -> stringResource(R.string.player_no_external)
-        ui.linkFailed && ui.catchup -> stringResource(R.string.player_error_catchup)
-        ui.linkFailed -> stringResource(R.string.player_error_link)
-        playback.status == Status.ERROR -> stringResource(R.string.player_error_stream)
+        playbackProblem(ui, playback) != null -> null
         ui.resolving || playback.status == Status.OPENING -> stringResource(R.string.player_loading)
         playback.status == Status.BUFFERING -> stringResource(R.string.player_buffering, playback.bufferingPercent)
         else -> null
-    } ?: return
+    }
+    val waiting = message != null
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(waiting, ui.channel?.id) {
+        shown = false
+        if (waiting) {
+            delay(STATUS_DELAY_MS)
+            shown = true
+        }
+    }
+    if (message == null || !shown) return
     Text(
         message,
         style = MaterialTheme.typography.titleLarge,
         modifier = modifier
+            .announced()
             .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(Spacing.s))
             .padding(Spacing.m),
     )

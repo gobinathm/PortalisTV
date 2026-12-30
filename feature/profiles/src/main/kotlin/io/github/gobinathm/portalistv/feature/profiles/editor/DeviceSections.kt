@@ -58,7 +58,6 @@ internal fun DeviceSection(editor: EditorController, modifier: Modifier) {
             device.displayResolution,
             { key -> editor.update { it.copy(device = it.device.copy(displayResolution = key)) } },
         )
-        MacRows(editor)
         TextRow(editor, R.string.field_serial, device.serial?.value, { p, v ->
             p.copy(device = p.device.copy(serial = v.orNull()?.let(::Secret)))
         })
@@ -124,7 +123,7 @@ internal fun FirmwareSection(editor: EditorController, modifier: Modifier) {
 }
 
 @Composable
-private fun MacRows(editor: EditorController) {
+internal fun MacRows(editor: EditorController) {
     TextRow(
         editor,
         R.string.field_mac,
@@ -132,6 +131,7 @@ private fun MacRows(editor: EditorController) {
         { p, v -> p.copy(device = p.device.copy(mac = Secret(v))) },
         keyboardType = KeyboardType.Ascii,
         error = errorText(editor, ProfileError.MAC_INVALID to R.string.error_mac_invalid),
+        note = stringResource(R.string.field_mac_made_up).takeIf { editor.macMadeUp },
     )
     ActionRow(
         stringResource(R.string.field_mac_generate),

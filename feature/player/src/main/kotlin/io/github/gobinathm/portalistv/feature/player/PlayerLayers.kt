@@ -35,6 +35,11 @@ internal class PlayerLayers {
         lastPanel = null
     }
 
+    fun closeAll() {
+        panel = null
+        hideControls()
+    }
+
     /** Closes the panel if one is open, otherwise the control bar. */
     fun closeTop() {
         if (panel != null) {

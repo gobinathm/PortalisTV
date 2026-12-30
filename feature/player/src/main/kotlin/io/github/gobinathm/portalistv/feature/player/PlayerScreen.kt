@@ -48,6 +48,8 @@ fun PlayerScreen(onExit: () -> Unit, modifier: Modifier = Modifier, viewModel: P
     val ui by viewModel.state.collectAsStateWithLifecycle()
     val player by viewModel.player.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    // Here rather than with the player's controls: leaving counts while the player is still opening too.
+    BackgroundPlayback(onBackground = viewModel::onBackground, onForeground = viewModel::onForeground)
     ui.externalStream?.let { media ->
         LaunchedEffect(media) {
             val found = launchExternalPlayer(context, media)
@@ -59,6 +61,7 @@ fun PlayerScreen(onExit: () -> Unit, modifier: Modifier = Modifier, viewModel: P
     if (current == null) {
         Box(modifier.fillMaxSize().background(Color.Black)) {
             PlaybackStatus(ui, PlaybackState(), Modifier.align(Alignment.Center))
+            playbackProblem(ui, PlaybackState())?.let { Problem(it, ui, viewModel) }
         }
         return
     }
@@ -72,20 +75,14 @@ private fun InternalPlayback(ui: PlayerUiState, player: Player, viewModel: Playe
     val sleep by viewModel.sleep.collectAsStateWithLifecycle()
     val inPip = pictureInPicture(enabled = ui.pictureInPicture)
     val layers = remember { PlayerLayers() }
+    val problem = playbackProblem(ui, playback).takeUnless { sleep.stopped }
     // Bumped on every key press and touch so the overlay's hide timer restarts.
     var interaction by remember { mutableIntStateOf(0) }
     val rootFocus = remember { FocusRequester() }
     val screenActions = PlayerUi(showOverlay = { layers.overlayVisible = true }, openPanel = { layers.panel = it })
-    PlaybackLifecycle(viewModel, keepScreenOn = !sleep.stopped)
-    BackHandler(enabled = layers.anyOpen, onBack = layers::closeTop)
+    if (!sleep.stopped) KeepScreenOn()
     HideControlsWhenIdle(layers, interaction, paused = playback.status == PlaybackState.Status.PAUSED)
-    // A new channel shows its title briefly.
-    LaunchedEffect(ui.channel?.id) {
-        if (ui.channel != null) layers.showControls()
-    }
-    LaunchedEffect(layers.overlayVisible) {
-        if (!layers.overlayVisible) runCatching { rootFocus.requestFocus() }
-    }
+    LayerEffects(ui, layers, problem, rootFocus)
 
     Box(
         modifier = modifier
@@ -98,11 +95,14 @@ private fun InternalPlayback(ui: PlayerUiState, player: Player, viewModel: Playe
                     if (event.type == KeyEventType.KeyDown) viewModel.wakeFromSleep()
                     return@onPreviewKeyEvent true
                 }
-                if (layers.onBackKey(event) || layers.onOkKey(event)) return@onPreviewKeyEvent true
+                // OK opens the controls, but not over a problem: its buttons take the press.
+                val opens = problem == null && layers.onOkKey(event)
+                if (layers.onBackKey(event) || opens) return@onPreviewKeyEvent true
                 event.type == KeyEventType.KeyDown &&
                     viewModel.handleKey(
                         event.nativeKeyEvent,
-                        layers.overlayVisible,
+                        // Left, Right and OK go to the buttons on screen.
+                        layers.overlayVisible || problem != null,
                         layers.panel,
                         playback,
                         player,
@@ -123,6 +123,7 @@ private fun InternalPlayback(ui: PlayerUiState, player: Player, viewModel: Playe
         val openPanel = layers.panel
         when {
             inPip -> Unit
+            problem != null -> Problem(problem, ui, viewModel)
             openPanel != null -> SidePanel(openPanel, playback, player, sleep, onSleep = viewModel::setSleepTimer)
             layers.overlayVisible -> ControlsOverlay(
                 ui = ui,
@@ -149,11 +150,31 @@ private fun HideControlsWhenIdle(layers: PlayerLayers, interaction: Int, paused:
     }
 }
 
-/** Keeps the screen on, and stops and resumes playback as the app leaves and returns. */
+/** Shows and hides the controls as channels change, time passes and things go wrong; focus follows. */
 @Composable
-private fun PlaybackLifecycle(viewModel: PlayerViewModel, keepScreenOn: Boolean) {
-    if (keepScreenOn) KeepScreenOn()
-    BackgroundPlayback(onBackground = viewModel::onBackground, onForeground = viewModel::onForeground)
+private fun LayerEffects(
+    ui: PlayerUiState,
+    layers: PlayerLayers,
+    problem: PlaybackProblem?,
+    rootFocus: FocusRequester,
+) {
+    BackHandler(enabled = layers.anyOpen, onBack = layers::closeTop)
+    // A new channel shows its title briefly.
+    LaunchedEffect(ui.channel?.id) {
+        if (ui.channel != null) layers.showControls()
+    }
+    // The problem's buttons replace the controls and panels. One left open behind them, by a new channel
+    // or a remote button, would take the first press of Back.
+    LaunchedEffect(problem, layers.anyOpen) { if (problem != null) layers.closeAll() }
+    LaunchedEffect(layers.overlayVisible, problem) {
+        if (!layers.overlayVisible && problem == null) runCatching { rootFocus.requestFocus() }
+    }
+}
+
+@Composable
+private fun BoxScope.Problem(problem: PlaybackProblem, ui: PlayerUiState, viewModel: PlayerViewModel) {
+    val nextChannel = { viewModel.zap(+1) }.takeIf { ui.channel != null }
+    ProblemPanel(problem, ui, viewModel::retry, nextChannel, Modifier.align(Alignment.Center))
 }
 
 /** Messages over the picture: loading and errors in the middle, a typed channel number at the top. */

@@ -32,6 +32,8 @@ import io.github.gobinathm.portalistv.core.stalker.vodCategories
 import io.github.gobinathm.portalistv.core.stalker.vodLink
 import io.github.gobinathm.portalistv.core.stalker.vodPage
 import io.github.gobinathm.portalistv.core.stalker.vodYears
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import io.github.gobinathm.portalistv.core.stalker.VodItem as PortalVodItem
 
@@ -50,9 +52,16 @@ internal class StalkerContentSource(
         client.vodCategories(VodSection.MOVIES).map { VodCategory(it.id, it.title, it.censored) }
     }
 
+    // Search's list: tens of thousands on some portals, so it's converted off the caller's (often the main) thread.
+    private val allChannels = KeptList {
+        val bundled = logos.index()
+        withContext(Dispatchers.Default) { client.allChannels().map { it.toLive(bundled) } }
+    }
+
     override suspend fun connect(): SourceAccount = mapErrors {
         liveCategories.forget()
         vodCategories.forget()
+        allChannels.forget()
         client.connect().let { SourceAccount(displayName = it.name, message = it.message) }
     }
 
@@ -63,6 +72,8 @@ internal class StalkerContentSource(
         val bundled = logos.index()
         PagedResult(result.items.map { it.toLive(bundled) }, result.totalItems, result.pageCount)
     }
+
+    override suspend fun allChannels(): List<LiveChannel> = mapErrors { allChannels.get() }
 
     override suspend fun nowNext(channel: LiveChannel): List<Programme> = programmes(channel, size = 2)
 

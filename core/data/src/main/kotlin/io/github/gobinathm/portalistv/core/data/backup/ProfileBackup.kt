@@ -3,6 +3,7 @@ package io.github.gobinathm.portalistv.core.data.backup
 import io.github.gobinathm.portalistv.core.data.ProfileRepository
 import io.github.gobinathm.portalistv.core.data.normalized
 import io.github.gobinathm.portalistv.core.data.validate
+import io.github.gobinathm.portalistv.core.model.Profile
 import io.github.gobinathm.portalistv.core.security.PasswordCipher
 import io.github.gobinathm.portalistv.core.security.UnsupportedFormatException
 import kotlinx.coroutines.Dispatchers
@@ -20,7 +21,8 @@ data class ImportResult(val added: Int, val replaced: Int, val skipped: Int)
 
 /**
  * Exports all profiles to a password-encrypted file and imports them back, on this or another
- * device. Imported profiles replace those with the same uuid and are added otherwise.
+ * device. Imported profiles replace those with the same uuid and are added otherwise, all in one go:
+ * if saving fails, the device keeps the profiles it had.
  */
 class ProfileBackup(
     private val repository: ProfileRepository,
@@ -62,15 +64,19 @@ class ProfileBackup(
         var added = 0
         var replaced = 0
         var skipped = 0
+        // By uuid, so a profile listed twice is saved once, as its last entry.
+        val incomingByUuid = LinkedHashMap<String, Profile>()
         for (entry in document.profiles) {
             val incoming = entry.toModel().normalized()
-            val existing = repository.getByUuid(incoming.uuid)
-            when {
-                incoming.validate().isNotEmpty() -> skipped++
-                existing == null -> repository.save(incoming).also { added++ }
-                else -> repository.save(incoming.copy(id = existing.id)).also { replaced++ }
+            if (incoming.validate().isNotEmpty()) {
+                skipped++
+                continue
             }
+            val existing = repository.getByUuid(incoming.uuid)
+            if (existing == null && incoming.uuid !in incomingByUuid) added++ else replaced++
+            incomingByUuid[incoming.uuid] = incoming.copy(id = existing?.id ?: 0)
         }
+        repository.saveAll(incomingByUuid.values.toList())
         return ImportResult(added, replaced, skipped)
     }
 
