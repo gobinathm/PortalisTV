@@ -4,7 +4,7 @@ Thanks for helping. Please read this first; it is short.
 
 ## Ground rules
 - **No content, portals or credentials.** Do not add, link or ask for playlists, portal URLs, MAC addresses or channels. Such issues and PRs are closed.
-- **Clean room.** Do not copy code, resources, layouts or assets from other IPTV or set-top-box apps, decompiled or not. Compatibility facts (protocol fields, model and firmware strings) are fine when written from scratch and described in your own words.
+- **Clean room.** Do not copy code, resources, layouts or assets from other IPTV or set-top-box apps. Compatibility facts (protocol fields, model and firmware strings) are fine when written from scratch and described in your own words.
 - **No trackers.** No analytics, crash-reporting, ads or Google Play Services dependencies.
 - Security issues go through the private channel in [SECURITY.md](SECURITY.md), not public issues.
 
