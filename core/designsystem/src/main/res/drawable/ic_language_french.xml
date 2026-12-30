@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Eiffel Tower, drawn for this project. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="106"
+    android:viewportHeight="106">
+    <group
+        android:translateX="3"
+        android:translateY="4">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M47,14 H53 Q55,58 82,98 H66 Q62,82 50,80 Q38,82 34,98 H18 Q45,58 47,14 Z M46,48 H54 L56,58 H44 Z M43,64 H57 L61,72 H39 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M49,0 h2 v14 h-2 Z M45,12 h10 v3 h-10 Z M40,43 h20 v3 h-20 Z M33,60 h34 v3 h-34 Z" />
+    </group>
+</vector>

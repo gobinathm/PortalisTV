@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A pagoda, drawn for this project. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="106"
+    android:viewportHeight="106">
+    <group
+        android:translateX="3"
+        android:translateY="4">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M30.0,24 Q38.0,21.5 41.6,14 H58.4 Q62.0,21.5 70.0,24 Q66.0,25.5 64.0,26 H36.0 Q34.0,25.5 30.0,24 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M40.0,26 h20 v12 h-20 Z M47.4,38 V32.72 Q47.4,30.32 50,28.4 Q52.6,30.32 52.6,32.72 V38 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M23.0,46 Q33.8,43.5 38.66,36 H61.34 Q66.2,43.5 77.0,46 Q71.6,47.5 68.9,48 H31.1 Q28.4,47.5 23.0,46 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M35.0,48 h30 v12 h-30 Z M46.1,60 V54.72 Q46.1,52.32 50,50.4 Q53.9,52.32 53.9,54.72 V60 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M15.0,68 Q29.0,65.5 35.3,58 H64.7 Q71.0,65.5 85.0,68 Q78.0,69.5 74.5,70 H25.5 Q22.0,69.5 15.0,68 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M29.0,70 h42 v26 h-42 Z M44.54,96 V84.56 Q44.54,79.36 50,75.2 Q55.46,79.36 55.46,84.56 V96 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M49,2 h2 v13 h-2 Z M2,96 h96 v4 h-96 Z" />
+    </group>
+</vector>

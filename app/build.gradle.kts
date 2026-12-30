@@ -12,13 +12,19 @@ val keystoreProperties = rootProject.file("keystore.properties").takeIf { it.exi
     Properties().apply { file.inputStream().use(::load) }
 }
 
+// Channel logos made on this computer by tools/logo-pack (git-ignored, never committed). They go into
+// the app when the folder exists; build with -Pportalis.logos=false to leave them out.
+val logoPack = rootProject.file("local-logos").takeIf {
+    it.isDirectory && providers.gradleProperty("portalis.logos").orNull != "false"
+}
+
 android {
     namespace = "io.github.gobinathm.portalistv"
 
     defaultConfig {
         applicationId = "io.github.gobinathm.portalistv"
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 100
+        versionName = "1.0.0"
     }
 
     // TVs are ARM; libVLC also ships x86 libraries that would only bloat the universal APK.
@@ -64,6 +70,7 @@ android {
             initWith(getByName("release"))
             applicationIdSuffix = ".benchmark"
             signingConfig = signingConfigs.getByName("debug")
+            proguardFiles("benchmark-rules.pro")
             matchingFallbacks += "release"
         }
     }
@@ -71,6 +78,7 @@ android {
     sourceSets {
         // Benchmark builds behave like release builds, e.g. they never record portal traffic.
         getByName("benchmark").kotlin.directories += "src/release/kotlin"
+        logoPack?.let { getByName("main").assets.directories += it.path }
     }
 
     buildFeatures {

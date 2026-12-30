@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Old-town houses, drawn for this project. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="106"
+    android:viewportHeight="106">
+    <group
+        android:translateX="3"
+        android:translateY="4">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M1.0,100 L1.0,42 L12.5,25 L24.0,42 L24.0,100 Z M5.2,48 h4.4 v8 h-4.4 Z M5.2,63 h4.4 v8 h-4.4 Z M5.2,78 h4.4 v8 h-4.4 Z M15.4,48 h4.4 v8 h-4.4 Z M15.4,63 h4.4 v8 h-4.4 Z M15.4,78 h4.4 v8 h-4.4 Z M10.0,88 h5 v12 h-5 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M26.0,100 L26.0,32 L29.9,32 L29.9,25 L33.8,25 L33.8,18 L41.2,18 L41.2,25 L45.1,25 L45.1,32 L49.0,32 L49.0,100 Z M30.2,38 h4.4 v8 h-4.4 Z M30.2,53 h4.4 v8 h-4.4 Z M30.2,68 h4.4 v8 h-4.4 Z M40.4,38 h4.4 v8 h-4.4 Z M40.4,53 h4.4 v8 h-4.4 Z M40.4,68 h4.4 v8 h-4.4 Z M35.0,88 h5 v12 h-5 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M51.0,100 L51.0,48 L62.5,31 L74.0,48 L74.0,100 Z M55.2,54 h4.4 v8 h-4.4 Z M55.2,69 h4.4 v8 h-4.4 Z M65.4,54 h4.4 v8 h-4.4 Z M65.4,69 h4.4 v8 h-4.4 Z M60.0,88 h5 v12 h-5 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M76.0,100 L76.0,38 L79.9,38 L79.9,31 L83.8,31 L83.8,24 L91.2,24 L91.2,31 L95.1,31 L95.1,38 L99.0,38 L99.0,100 Z M80.2,44 h4.4 v8 h-4.4 Z M80.2,59 h4.4 v8 h-4.4 Z M80.2,74 h4.4 v8 h-4.4 Z M90.4,44 h4.4 v8 h-4.4 Z M90.4,59 h4.4 v8 h-4.4 Z M90.4,74 h4.4 v8 h-4.4 Z M85.0,88 h5 v12 h-5 Z" />
+    </group>
+</vector>

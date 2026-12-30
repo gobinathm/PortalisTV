@@ -1,32 +1,27 @@
 package io.github.gobinathm.portalistv.tools.portalcheck
 
-import io.github.gobinathm.portalistv.core.catalog.DeviceCatalog
 import io.github.gobinathm.portalistv.core.catalog.resolve
 import io.github.gobinathm.portalistv.core.common.log.Redactor
-import io.github.gobinathm.portalistv.core.model.DeviceIdentity
-import io.github.gobinathm.portalistv.core.model.Portal
-import io.github.gobinathm.portalistv.core.model.Profile
-import io.github.gobinathm.portalistv.core.model.Secret
 import io.github.gobinathm.portalistv.core.network.HttpClients
 import io.github.gobinathm.portalistv.core.stalker.AccountBlockedException
 import io.github.gobinathm.portalistv.core.stalker.CaptureRedaction
-import io.github.gobinathm.portalistv.core.stalker.DeviceIds
+import io.github.gobinathm.portalistv.core.stalker.Channel
 import io.github.gobinathm.portalistv.core.stalker.ExchangeRecorder
 import io.github.gobinathm.portalistv.core.stalker.StalkerClient
-import io.github.gobinathm.portalistv.core.stalker.StalkerConfig
 import io.github.gobinathm.portalistv.core.stalker.VodSection
+import io.github.gobinathm.portalistv.core.stalker.catchupLink
+import io.github.gobinathm.portalistv.core.stalker.dayGuide
 import io.github.gobinathm.portalistv.core.stalker.seriesContents
 import io.github.gobinathm.portalistv.core.stalker.vodCategories
 import io.github.gobinathm.portalistv.core.stalker.vodLink
 import io.github.gobinathm.portalistv.core.stalker.vodPage
+import io.github.gobinathm.portalistv.core.stalker.vodYears
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.text.SimpleDateFormat
+import java.time.LocalDate
 import java.util.Date
 import java.util.Locale
-import java.util.Properties
-import java.util.TimeZone
-import io.github.gobinathm.portalistv.core.stalker.DeviceIdentity as ClientIdentity
 
 /**
  * Connects to a real portal with the app's own client and records the exchange, redacted, so
@@ -39,8 +34,7 @@ import io.github.gobinathm.portalistv.core.stalker.DeviceIdentity as ClientIdent
 fun main(args: Array<String>) {
     val settingsFile = File(args.firstOrNull() ?: "portal-check.properties")
     require(settingsFile.isFile) { "Settings file not found. Copy portal-check.properties.example and fill it in." }
-    val settings = Properties().apply { settingsFile.inputStream().use(::load) }
-    val config = configFrom(settings)
+    val config = loadPortalSettings(settingsFile)
 
     val capture = File("build/portal-check").apply { mkdirs() }
         .resolve("capture-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())}.txt")
@@ -56,9 +50,11 @@ fun main(args: Array<String>) {
     if (!ok) System.exit(1)
 }
 
+@Suppress("LongMethod") // A plain list of steps.
 private suspend fun runSteps(client: StalkerClient): Boolean {
     var channelCmd: String? = null
     var channelIds: List<String> = emptyList()
+    var channels: List<Channel> = emptyList()
     var logoUrls: List<Pair<String, String?>> = emptyList()
     val steps: List<Pair<String, suspend () -> String>> = listOf(
         "connect" to {
@@ -70,6 +66,7 @@ private suspend fun runSteps(client: StalkerClient): Boolean {
             val page = client.channels(genreId = "*", page = 1)
             channelCmd = page.items.firstOrNull()?.cmd
             channelIds = page.items.map { it.id }
+            channels = page.items
             logoUrls = page.items.map { it.id to it.logoUrl }
             "${page.items.size} on page 1, ${page.totalItems} in total, ${page.pageCount} pages"
         },
@@ -94,8 +91,11 @@ private suspend fun runSteps(client: StalkerClient): Boolean {
             val hours = seconds / SECONDS_PER_HOUR
             "up to ${longest.size} programmes ($hours h) per channel when asking for $LONG_EPG_SIZE"
         },
+        "catch_up" to { catchUpSummary(client, channels) },
         "vod" to { vodSummary(client, VodSection.MOVIES) },
         "series" to { vodSummary(client, VodSection.SERIES) },
+        "vod_search" to { searchSummary(client) },
+        "vod_years" to { yearsSummary(client) },
         "create_link" to {
             val cmd = channelCmd ?: error("no channel to resolve")
             "stream scheme ${client.createLink(cmd).substringBefore(':')}"
@@ -142,6 +142,58 @@ private suspend fun seriesSummary(client: StalkerClient, section: VodSection, se
     return "series: ${episodes.size} episodes in a season, episode $link"
 }
 
+/**
+ * Whether the portal searches: looks up a word from the newest title across all movies and
+ * compares with the unfiltered total. A portal that ignores the search sends everything.
+ */
+private suspend fun searchSummary(client: StalkerClient): String {
+    val all = client.vodPage(VodSection.MOVIES, ALL, page = 1)
+    val word = all.items.asSequence().flatMap { it.name.split(' ') }.firstOrNull { it.length >= MIN_SEARCH_WORD }
+        ?: return "no title to search for"
+    val found = client.vodPage(VodSection.MOVIES, ALL, page = 1, search = word)
+    val matching = found.items.count { it.name.contains(word, ignoreCase = true) }
+    // Whether search also covers cast: look up a surname from the first title that lists actors.
+    val actor = all.items.firstNotNullOfOrNull { item ->
+        item.actors?.split(',')?.firstOrNull()?.trim()?.substringAfterLast(' ')
+            ?.takeIf { it.length >= MIN_SEARCH_WORD }
+    }
+    val byActor = actor?.let { client.vodPage(VodSection.MOVIES, ALL, page = 1, search = it) }
+    val byActorSummary = byActor?.let { page ->
+        val listing = page.items.count { it.actors?.contains(actor, ignoreCase = true) == true }
+        "${page.totalItems} found, $listing of ${page.items.size} list the actor"
+    } ?: "no actors"
+    return "${found.totalItems} of ${all.totalItems} titles found; $matching of ${found.items.size} on page 1 match" +
+        "; by actor: $byActorSummary"
+}
+
+/** Whether past programmes can be listed and played on the first channel that keeps them. */
+private suspend fun catchUpSummary(client: StalkerClient, channels: List<Channel>): String {
+    val archived = channels.filter { it.archiveHours > 0 }
+    val now = System.currentTimeMillis() / MILLIS
+    val hours = archived.maxOfOrNull { it.archiveHours }
+    val summary = "${archived.size} of ${channels.size} channels keep up to $hours h"
+    for (channel in archived.take(EPG_SAMPLE)) {
+        val pages = listOf(0L, 1L).map { client.dayGuide(channel.id, LocalDate.now().minusDays(it).toString(), 1) }
+        val past = pages.flatMap { it.items }.filter { it.stopSeconds < now }
+        val programme = past.maxByOrNull { it.stopSeconds } ?: continue
+        val link = programme.id?.let { id -> outcome { "scheme ${client.catchupLink(id).substringBefore(':')}" } }
+        return "$summary; today and yesterday list ${pages.map { it.totalItems }} programmes, " +
+            "${pages.first().pageSize} a page; ${past.size} are over; link: ${link ?: "no programme id"}"
+    }
+    return "$summary; no past programmes listed"
+}
+
+/** Whether the portal lists years, and whether filtering by one narrows the list. */
+private suspend fun yearsSummary(client: StalkerClient): String {
+    val years = client.vodYears(VodSection.MOVIES, ALL)
+    val year = years.firstOrNull() ?: return "no years listed"
+    val all = client.vodPage(VodSection.MOVIES, ALL, page = 1)
+    val filtered = client.vodPage(VodSection.MOVIES, ALL, page = 1, yearId = year.id)
+    val matching = filtered.items.count { it.year == year.title }
+    return "${years.size} years (e.g. ${year.title}); ${filtered.totalItems} of ${all.totalItems} titles for it, " +
+        "$matching of ${filtered.items.size} on page 1 match"
+}
+
 /** The scheme of the stream link for an item's first file, as the app resolves it. */
 private suspend fun fileLink(
     client: StalkerClient,
@@ -165,45 +217,10 @@ private suspend fun outcome(block: suspend () -> String): String =
     runCatching { block() }.getOrElse { "failed (${it.javaClass.simpleName})" }
 
 private const val SEARCH_CATEGORIES = 6
-
-private fun configFrom(settings: Properties): StalkerConfig {
-    fun value(key: String) = settings.getProperty(key)?.trim()?.takeIf { it.isNotEmpty() }
-    val url = requireNotNull(value("url")) { "url is required" }
-    val mac = requireNotNull(value("mac")) { "mac is required" }.uppercase()
-    val catalog = DeviceCatalog.load()
-    val model = value("model") ?: catalog.defaultModel
-    val profile = Profile(
-        uuid = "portal-check",
-        name = "portal-check",
-        createdAtMillis = 0,
-        portal = Portal(url = Secret(url)),
-        device = DeviceIdentity(stbModel = model, mac = Secret(mac)),
-    ).let { it.copy(firmware = it.firmware.copy(presetId = catalog.model(model)?.defaultFirmwareId)) }
-    val reported = catalog.resolve(profile)
-    val ids = value("deviceId")?.let { DeviceIds(it, value("deviceId2").orEmpty(), value("signature").orEmpty()) }
-    return StalkerConfig(
-        portalUrl = url,
-        allowInsecureHttp = value("allowInsecureHttp").toBoolean(),
-        mac = mac,
-        serial = value("serial") ?: DEFAULT_SERIAL,
-        language = value("language") ?: "en",
-        timezone = value("timezone") ?: TimeZone.getDefault().id,
-        identity = ClientIdentity(
-            stbModel = reported.stbModel,
-            userAgent = reported.userAgent,
-            imageVersion = reported.imageVersion,
-            imageDate = reported.imageDate,
-            imageDescription = reported.imageDescription,
-            jsApiVersion = reported.jsApiVersion,
-            stbApiVersion = reported.stbApiVersion,
-            playerEngineVersion = reported.playerEngineVersion,
-            hardwareVersion = null,
-        ),
-        deviceIds = ids,
-    )
-}
+private const val ALL = "*"
+private const val MIN_SEARCH_WORD = 4
 
 private const val EPG_SAMPLE = 5
 private const val LONG_EPG_SIZE = 30
 private const val SECONDS_PER_HOUR = 3600
-private const val DEFAULT_SERIAL = "062014N012345"
+private const val MILLIS = 1000

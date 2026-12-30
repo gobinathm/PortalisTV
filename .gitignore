@@ -18,11 +18,8 @@ keystore.properties
 *.pem
 secrets/
 portal-check.properties
-
-# Third-party binaries and reverse-engineering material must never enter this repo
-decompiled/
-research/
-*.smali
+# Channel logos made by tools/logo-pack for your own build: trademarks of their owners
+local-logos/
 
 # IDEs and OS
 .idea/

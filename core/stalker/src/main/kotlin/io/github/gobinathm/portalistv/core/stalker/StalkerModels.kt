@@ -26,6 +26,8 @@ data class Channel(
     val logoUrl: String?,
     val genreId: String?,
     val censored: Boolean,
+    /** How far back the portal keeps programmes to watch again; 0 when it doesn't. */
+    val archiveHours: Int = 0,
 )
 
 data class Page<T>(
@@ -42,4 +44,8 @@ data class Programme(
     val description: String?,
     val startSeconds: Long,
     val stopSeconds: Long,
+    /** Names the programme when asking for its recording; absent on portals that don't send one. */
+    val id: String? = null,
+    /** The portal kept a recording that [catchupLink] can play. Only [dayGuide] says so. */
+    val archived: Boolean = false,
 )

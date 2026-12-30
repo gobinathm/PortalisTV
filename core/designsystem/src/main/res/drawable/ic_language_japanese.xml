@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mount Fuji and a torii gate, drawn for this project. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="106"
+    android:viewportHeight="106">
+    <group
+        android:translateX="3"
+        android:translateY="4">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M0,72 Q28,60 40,26 H60 Q72,60 100,72 Z M37,34 L40,28 H60 L63,34 L58,42 L54,37 L50,44 L46,37 L42,42 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M73,18 a9,9 0 1 0 18,0 a9,9 0 1 0 -18,0 Z M14,74 Q50,82 86,74 L88,80 Q50,86 12,80 Z M26,82 h5 v18 h-5 Z M69,82 h5 v18 h-5 Z M20,87 h60 v3.5 h-60 Z" />
+    </group>
+</vector>

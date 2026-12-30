@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A clock tower, drawn for this project. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="106"
+    android:viewportHeight="106">
+    <group
+        android:translateX="3"
+        android:translateY="4">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M38,42 h24 v58 h-24 Z M43,64 h3 v30 h-3 Z M48.5,64 h3 v30 h-3 Z M54,64 h3 v30 h-3 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M35,28 h30 v24 h-30 Z M59,40 a9,9 0 1 0 -18,0 a9,9 0 1 0 18,0 Z" />
+        <path
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="1.5"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M50,40 V34 M50,40 L54,42" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M33,25 h34 v3.5 h-34 Z M37,25 L45,12 H55 L63,25 Z M46,12 L50,-2 L54,12 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M0,76 h36 v24 h-36 Z M4,82 h3 v14 h-3 Z M11,82 h3 v14 h-3 Z M18,82 h3 v14 h-3 Z M25,82 h3 v14 h-3 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M64,76 h36 v24 h-36 Z M70,82 h3 v14 h-3 Z M77,82 h3 v14 h-3 Z M84,82 h3 v14 h-3 Z M91,82 h3 v14 h-3 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M0,76 L3,66 L6,76 Z M15,76 L18,66 L21,76 Z M79,76 L82,66 L85,76 Z M94,76 L97,66 L100,76 Z" />
+    </group>
+</vector>

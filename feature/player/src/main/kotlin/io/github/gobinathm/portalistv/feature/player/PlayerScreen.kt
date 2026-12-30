@@ -12,7 +12,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -25,11 +24,14 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
 import io.github.gobinathm.portalistv.core.designsystem.theme.Spacing
 import io.github.gobinathm.portalistv.core.player.PlaybackState
 import io.github.gobinathm.portalistv.core.player.Player
@@ -63,41 +65,27 @@ fun PlayerScreen(onExit: () -> Unit, modifier: Modifier = Modifier, viewModel: P
     InternalPlayback(ui, current, viewModel, modifier)
 }
 
+@Suppress("LongMethod") // The screen's state with its key, touch and Back handling, which all change it.
 @Composable
 private fun InternalPlayback(ui: PlayerUiState, player: Player, viewModel: PlayerViewModel, modifier: Modifier) {
     val playback by player.state.collectAsStateWithLifecycle()
+    val sleep by viewModel.sleep.collectAsStateWithLifecycle()
     val inPip = pictureInPicture(enabled = ui.pictureInPicture)
-    var overlayVisible by remember { mutableStateOf(true) }
-    var panel by remember { mutableStateOf<PlayerPanel?>(null) }
-    // The last panel closed, so its button gets focus back.
-    var lastPanel by remember { mutableStateOf<PlayerPanel?>(null) }
-    // Bumped on every key press so the overlay's hide timer restarts.
+    val layers = remember { PlayerLayers() }
+    // Bumped on every key press and touch so the overlay's hide timer restarts.
     var interaction by remember { mutableIntStateOf(0) }
     val rootFocus = remember { FocusRequester() }
-    val screenActions = PlayerUi(showOverlay = { overlayVisible = true }, openPanel = { panel = it })
-    PlaybackLifecycle(viewModel)
-    BackHandler(enabled = overlayVisible) { overlayVisible = false }
-    // Composed later, so it wins while a panel is open.
-    BackHandler(enabled = panel != null) {
-        lastPanel = panel
-        panel = null
-    }
-    LaunchedEffect(overlayVisible, interaction, panel) {
-        // Panels stay until closed; the control bar hides after a pause.
-        if (overlayVisible && panel == null) {
-            delay(OVERLAY_TIMEOUT_MS)
-            overlayVisible = false
-            lastPanel = null
-        }
-    }
+    val screenActions = PlayerUi(showOverlay = { layers.overlayVisible = true }, openPanel = { layers.panel = it })
+    PlaybackLifecycle(viewModel, keepScreenOn = !sleep.stopped)
+    BackHandler(enabled = layers.anyOpen, onBack = layers::closeTop)
+    HideControlsWhenIdle(layers, interaction, paused = playback.status == PlaybackState.Status.PAUSED)
     // A new channel shows its title briefly.
     LaunchedEffect(ui.channel?.id) {
-        if (ui.channel != null) {
-            lastPanel = null
-            overlayVisible = true
-        }
+        if (ui.channel != null) layers.showControls()
     }
-    LaunchedEffect(overlayVisible) { if (!overlayVisible) runCatching { rootFocus.requestFocus() } }
+    LaunchedEffect(layers.overlayVisible) {
+        if (!layers.overlayVisible) runCatching { rootFocus.requestFocus() }
+    }
 
     Box(
         modifier = modifier
@@ -105,44 +93,93 @@ private fun InternalPlayback(ui: PlayerUiState, player: Player, viewModel: Playe
             .background(Color.Black)
             .onPreviewKeyEvent { event ->
                 interaction++
+                // After the sleep timer stopped playback, the first button only resumes it.
+                if (sleep.stopped) {
+                    if (event.type == KeyEventType.KeyDown) viewModel.wakeFromSleep()
+                    return@onPreviewKeyEvent true
+                }
+                if (layers.onBackKey(event) || layers.onOkKey(event)) return@onPreviewKeyEvent true
                 event.type == KeyEventType.KeyDown &&
-                    viewModel.handleKey(event.nativeKeyEvent, overlayVisible, playback, player, screenActions)
+                    viewModel.handleKey(
+                        event.nativeKeyEvent,
+                        layers.overlayVisible,
+                        layers.panel,
+                        playback,
+                        player,
+                        screenActions,
+                    )
             }
+            .playerGestures(
+                onTouch = { interaction++ },
+                onTap = layers::onTap,
+                onSwipe = { viewModel.handleSwipe(it, playback) },
+            )
             .focusRequester(rootFocus)
             .focusable(),
     ) {
         player.VideoSurface(Modifier.fillMaxSize())
         // The small window shows only the picture.
-        if (!inPip) StatusLayer(ui, playback)
-        val openPanel = panel
+        if (!inPip) StatusLayer(ui, playback, sleep, controlsVisible = layers.overlayVisible)
+        val openPanel = layers.panel
         when {
             inPip -> Unit
-            openPanel != null -> SidePanel(openPanel, playback, player)
-            overlayVisible -> ControlsOverlay(
+            openPanel != null -> SidePanel(openPanel, playback, player, sleep, onSleep = viewModel::setSleepTimer)
+            layers.overlayVisible -> ControlsOverlay(
                 ui = ui,
                 playback = playback,
                 player = player,
-                returnFocusTo = lastPanel,
-                onOpenPanel = { panel = it },
+                sleep = sleep,
+                returnFocusTo = layers.lastPanel,
+                onOpenPanel = { layers.panel = it },
+                onScrub = viewModel::scrub,
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
     }
 }
 
+/** Panels stay until closed, and the control bar while [paused]; otherwise it hides by itself. */
+@Composable
+private fun HideControlsWhenIdle(layers: PlayerLayers, interaction: Int, paused: Boolean) {
+    LaunchedEffect(layers.overlayVisible, interaction, layers.panel, paused) {
+        if (layers.overlayVisible && layers.panel == null && !paused) {
+            delay(OVERLAY_TIMEOUT_MS)
+            layers.hideControls()
+        }
+    }
+}
+
 /** Keeps the screen on, and stops and resumes playback as the app leaves and returns. */
 @Composable
-private fun PlaybackLifecycle(viewModel: PlayerViewModel) {
-    KeepScreenOn()
+private fun PlaybackLifecycle(viewModel: PlayerViewModel, keepScreenOn: Boolean) {
+    if (keepScreenOn) KeepScreenOn()
     BackgroundPlayback(onBackground = viewModel::onBackground, onForeground = viewModel::onForeground)
 }
 
 /** Messages over the picture: loading and errors in the middle, a typed channel number at the top. */
 @Composable
-private fun BoxScope.StatusLayer(ui: PlayerUiState, playback: PlaybackState) {
+private fun BoxScope.StatusLayer(
+    ui: PlayerUiState,
+    playback: PlaybackState,
+    sleep: SleepTimer,
+    controlsVisible: Boolean,
+) {
+    if (sleep.stopped) {
+        Text(
+            stringResource(R.string.player_sleep_stopped),
+            style = MaterialTheme.typography.titleLarge,
+            color = Color.White,
+            modifier = Modifier.align(Alignment.Center).padding(Spacing.screenHorizontal),
+        )
+        return
+    }
+    SleepNotice(sleep, Modifier.align(Alignment.TopStart).padding(Spacing.screenHorizontal))
     // While choosing where to seek, the bar says it all; a "buffering" note would only distract.
     if (ui.scrubTargetMs == null) PlaybackStatus(ui, playback, Modifier.align(Alignment.Center))
-    ui.scrubTargetMs?.let { ScrubBar(it, playback, Modifier.align(Alignment.BottomCenter)) }
+    // The controls have their own seek bar.
+    if (!controlsVisible) {
+        ui.scrubTargetMs?.let { ScrubBar(it, playback, Modifier.align(Alignment.BottomCenter)) }
+    }
     NumberEntry(ui, Modifier.align(Alignment.TopEnd).padding(Spacing.screenHorizontal))
     FavoriteNotice(ui, Modifier.align(Alignment.TopEnd).padding(Spacing.screenHorizontal))
 }

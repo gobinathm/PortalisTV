@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A guitar, drawn for this project. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="106"
+    android:viewportHeight="106">
+    <group
+        android:translateX="3"
+        android:translateY="4">
+        <group android:translateX="6" android:translateY="17" android:scaleX=".85" android:scaleY=".85">
+            <group android:rotation="32" android:pivotX="50" android:pivotY="60">
+                <path
+                    android:fillColor="#FFFFFFFF"
+                    android:fillType="evenOdd"
+                    android:pathData="M50,40 C62,40 64,48 62,55 C60,61 70,66 70,79 C70,92 60,98 50,98 C40,98 30,92 30,79 C30,66 40,61 38,55 C36,48 38,40 50,40 Z M57,66 a7,7 0 1 0 -14,0 a7,7 0 1 0 14,0 Z M42,84 h16 v3 h-16 Z" />
+                <path
+                    android:fillColor="#FFFFFFFF"
+                    android:pathData="M47.4,-4 h5.2 v46 h-5.2 Z M45,-16 h10 v14 h-10 Z M41.2,-12 a1.8,1.8 0 1 0 3.6,0 a1.8,1.8 0 1 0 -3.6,0 Z M41.2,-6 a1.8,1.8 0 1 0 3.6,0 a1.8,1.8 0 1 0 -3.6,0 Z M55.2,-12 a1.8,1.8 0 1 0 3.6,0 a1.8,1.8 0 1 0 -3.6,0 Z M55.2,-6 a1.8,1.8 0 1 0 3.6,0 a1.8,1.8 0 1 0 -3.6,0 Z" />
+            </group>
+        </group>
+    </group>
+</vector>

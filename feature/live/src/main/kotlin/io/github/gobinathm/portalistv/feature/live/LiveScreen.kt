@@ -18,10 +18,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -37,12 +41,17 @@ import androidx.tv.material3.Text
 import coil3.ImageLoader
 import io.github.gobinathm.portalistv.core.data.PinResult
 import io.github.gobinathm.portalistv.core.designsystem.component.CategoryRail
+import io.github.gobinathm.portalistv.core.designsystem.component.FavoriteAction
+import io.github.gobinathm.portalistv.core.designsystem.component.FavoriteMenu
 import io.github.gobinathm.portalistv.core.designsystem.component.PinDialog
 import io.github.gobinathm.portalistv.core.designsystem.component.backdrop
 import io.github.gobinathm.portalistv.core.designsystem.component.groupOf
 import io.github.gobinathm.portalistv.core.designsystem.component.mark
 import io.github.gobinathm.portalistv.core.designsystem.component.pausedMessage
 import io.github.gobinathm.portalistv.core.designsystem.component.railEntries
+import io.github.gobinathm.portalistv.core.designsystem.component.rowsAhead
+import io.github.gobinathm.portalistv.core.designsystem.component.tapToClick
+import io.github.gobinathm.portalistv.core.designsystem.component.usingTouch
 import io.github.gobinathm.portalistv.core.designsystem.theme.PortalisTheme
 import io.github.gobinathm.portalistv.core.designsystem.theme.Spacing
 import io.github.gobinathm.portalistv.core.model.ALL_CATEGORIES
@@ -57,6 +66,9 @@ import io.github.gobinathm.portalistv.core.model.nowNext
 import android.text.format.DateFormat as AndroidDateFormat
 import io.github.gobinathm.portalistv.core.designsystem.R as DesignR
 
+/** How many channels stay visible above the one just played, for where it was in the list. */
+private const val ROWS_ABOVE_PLAYED = 2
+
 /**
  * Live TV: a category rail on the left and the selected category's channels on the right.
  * [onPlay] gets the channel, its category and the portal page it came from.
@@ -70,6 +82,8 @@ fun LiveScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val imageLoader by viewModel.imageLoader.collectAsStateWithLifecycle()
+    // Hold OK adds a channel to favorites at once; on a favorite it opens its menu.
+    var favoriteMenu by remember { mutableStateOf<LiveChannel?>(null) }
     LiveContent(
         state = state,
         imageLoader = imageLoader,
@@ -79,11 +93,29 @@ fun LiveScreen(
             onVisible = viewModel::onVisible,
             onRetry = viewModel::retry,
             onPlay = { channel -> onPlay(channel, state.selectedCategoryId, viewModel.pageOf(channel)) },
-            onToggleFavorite = viewModel::toggleFavorite,
+            onHoldChannel = { channel ->
+                if (channel.id in state.favoriteIds) {
+                    favoriteMenu = channel
+                } else {
+                    viewModel.onFavoriteAction(channel, FavoriteAction.ADD)
+                }
+            },
             onOpenGuide = { onOpenGuide(state.selectedCategoryId) },
         ),
         modifier = modifier,
     )
+    favoriteMenu?.let { channel ->
+        FavoriteMenu(
+            channel = channel,
+            isFavorite = channel.id in state.favoriteIds,
+            onHome = channel.id in state.homeIds,
+            onAction = { action ->
+                viewModel.onFavoriteAction(channel, action)
+                favoriteMenu = null
+            },
+            onDismiss = { favoriteMenu = null },
+        )
+    }
     if (state.pinFor != null) {
         val paused = pausedMessage()
         PinDialog(
@@ -106,7 +138,7 @@ private class LiveActions(
     val onVisible: (first: Int, last: Int) -> Unit,
     val onRetry: () -> Unit,
     val onPlay: (LiveChannel) -> Unit,
-    val onToggleFavorite: (LiveChannel) -> Unit,
+    val onHoldChannel: (LiveChannel) -> Unit,
     val onOpenGuide: () -> Unit,
 )
 
@@ -117,6 +149,11 @@ private fun LiveContent(
     actions: LiveActions,
     modifier: Modifier = Modifier,
 ) {
+    // The channel played last, kept while the player is open so Back returns to it.
+    var played by rememberSaveable { mutableStateOf<String?>(null) }
+    val channelFocus = remember {
+        ChannelFocus(played, onPlay = { played = it.id }).apply { pending = state.channels.any { it.id == channelId } }
+    }
     Row(
         modifier = modifier
             .fillMaxSize()
@@ -130,16 +167,27 @@ private fun LiveContent(
         }
         var expanded by remember(nodes) { mutableStateOf(groupOf(nodes, state.selectedCategoryId) { it.id }) }
         val labels = categoryLabels()
+        // Kept across page and guide loads, which update the screen often; a new list would redraw the whole rail.
+        val entries = remember(nodes, expanded, labels) {
+            railEntries(nodes, expanded, { it.id }, labels, { it.mark() })
+        }
         CategoryRail(
-            entries = railEntries(nodes, expanded, { it.id }, { labels(it) }, { it.mark() }),
+            entries = entries,
             selectedId = state.selectedCategoryId,
             onSelect = actions.onSelectCategory,
             modifier = Modifier.width(320.dp).fillMaxHeight(),
             onToggleGroup = { key -> expanded = if (expanded == key) null else key },
             onFocusSelect = actions.onFocusCategory,
+            takeFocus = remember { !channelFocus.pending },
         )
-        ChannelPane(state, imageLoader, actions, Modifier.weight(1f).fillMaxHeight())
+        ChannelPane(state, imageLoader, actions, channelFocus, Modifier.weight(1f).fillMaxHeight())
     }
+}
+
+/** The channel that takes focus when the list appears after playing it: [channelId]; [pending] until it has. */
+private class ChannelFocus(val channelId: String?, val onPlay: (LiveChannel) -> Unit) {
+    val requester = FocusRequester()
+    var pending = false
 }
 
 @Composable
@@ -147,25 +195,32 @@ private fun ChannelPane(
     state: LiveUiState,
     imageLoader: ImageLoader?,
     actions: LiveActions,
+    channelFocus: ChannelFocus,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.padding(end = Spacing.screenHorizontal), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
         PaneHeader(state, actions.onOpenGuide)
         val favorites = state.selectedCategoryId == FAVORITES_CATEGORY
+        val noFavorites = if (usingTouch()) R.string.live_no_favorites_touch else R.string.live_no_favorites
         val message = when {
             state.failed -> R.string.live_failed
             state.loadingCategories || (state.loadingChannels && state.channels.isEmpty()) -> R.string.live_loading
             state.channels.isEmpty() && state.pages.complete ->
-                if (favorites) R.string.live_no_favorites else R.string.live_empty
+                if (favorites) noFavorites else R.string.live_empty
             else -> null
         }
         if (message != null && state.channels.isEmpty()) {
             Column(Modifier.padding(horizontal = Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
                 Text(stringResource(message), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (state.failed) Button(onClick = actions.onRetry) { Text(stringResource(R.string.live_retry)) }
+                if (state.failed) {
+                    Button(
+                        onClick = actions.onRetry,
+                        modifier = Modifier.tapToClick(actions.onRetry)
+                    ) { Text(stringResource(R.string.live_retry)) }
+                }
             }
         } else {
-            ChannelList(state, imageLoader, actions)
+            ChannelList(state, imageLoader, actions, channelFocus)
         }
     }
 }
@@ -177,7 +232,10 @@ private fun PaneHeader(state: LiveUiState, onOpenGuide: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.l)) {
             Text(category?.label().orEmpty(), style = MaterialTheme.typography.headlineMedium)
             if (state.channels.isNotEmpty()) {
-                OutlinedButton(onClick = onOpenGuide) { Text(stringResource(R.string.live_open_guide)) }
+                OutlinedButton(
+                    onClick = onOpenGuide,
+                    modifier = Modifier.tapToClick(onOpenGuide)
+                ) { Text(stringResource(R.string.live_open_guide)) }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
@@ -191,7 +249,7 @@ private fun PaneHeader(state: LiveUiState, onOpenGuide: () -> Unit) {
             }
             FavoriteIcon()
             Text(
-                stringResource(R.string.live_favorite_hint),
+                stringResource(if (usingTouch()) R.string.live_favorite_hint_touch else R.string.live_favorite_hint),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -201,12 +259,20 @@ private fun PaneHeader(state: LiveUiState, onOpenGuide: () -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ChannelList(state: LiveUiState, imageLoader: ImageLoader?, actions: LiveActions) {
+private fun ChannelList(
+    state: LiveUiState,
+    imageLoader: ImageLoader?,
+    actions: LiveActions,
+    channelFocus: ChannelFocus,
+) {
     val context = LocalContext.current
     // Follows the TV's 12/24-hour setting.
     val timeFormat = remember(context) { AndroidDateFormat.getTimeFormat(context) }
-    // A new list per category, so each starts at the top.
-    val listState = remember(state.selectedCategoryId) { LazyListState() }
+    // A new list per category, so each starts at the top, or near the channel just played.
+    val listState = remember(state.selectedCategoryId) {
+        val played = if (channelFocus.pending) state.channels.indexOfFirst { it.id == channelFocus.channelId } else 0
+        LazyListState(cacheWindow = rowsAhead(), firstVisibleItemIndex = (played - ROWS_ABOVE_PLAYED).coerceAtLeast(0))
+    }
     LazyColumn(
         state = listState,
         modifier = Modifier.focusGroup().focusRestorer(),
@@ -221,15 +287,33 @@ private fun ChannelList(state: LiveUiState, imageLoader: ImageLoader?, actions: 
                 favorite = channel.id in state.favoriteIds,
                 imageLoader = imageLoader,
                 timeFormat = timeFormat,
-                onClick = { actions.onPlay(channel) },
-                onLongClick = { actions.onToggleFavorite(channel) },
+                onClick = {
+                    channelFocus.onPlay(channel)
+                    actions.onPlay(channel)
+                },
+                onLongClick = { actions.onHoldChannel(channel) },
+                modifier = if (channel.id == channelFocus.channelId) {
+                    Modifier.focusRequester(channelFocus.requester)
+                } else {
+                    Modifier
+                },
             )
         }
         if (state.failed) {
             item(key = "retry") {
-                Button(onClick = actions.onRetry) { Text(stringResource(R.string.live_retry)) }
+                Button(
+                    onClick = actions.onRetry,
+                    modifier = Modifier.tapToClick(actions.onRetry)
+                ) { Text(stringResource(R.string.live_retry)) }
             }
         }
+    }
+    LaunchedEffect(Unit) {
+        if (!channelFocus.pending) return@LaunchedEffect
+        channelFocus.pending = false
+        // The rows are laid out first; one that isn't on screen can't take focus.
+        withFrameNanos { }
+        runCatching { channelFocus.requester.requestFocus() }
     }
     LaunchedEffect(listState) {
         snapshotFlow {
@@ -244,12 +328,14 @@ private fun ChannelList(state: LiveUiState, imageLoader: ImageLoader?, actions: 
 private fun categoryLabels(): (LiveCategory) -> String {
     val all = stringResource(R.string.live_all_channels)
     val favorites = stringResource(R.string.live_favorites)
-    return { category ->
-        when (category.id) {
-            ALL_CATEGORIES -> all
-            FAVORITES_CATEGORY -> favorites
-            else -> category.title
-        }
+    return remember(all, favorites) { labelsWith(all, favorites) }
+}
+
+private fun labelsWith(all: String, favorites: String): (LiveCategory) -> String = { category ->
+    when (category.id) {
+        ALL_CATEGORIES -> all
+        FAVORITES_CATEGORY -> favorites
+        else -> category.title
     }
 }
 

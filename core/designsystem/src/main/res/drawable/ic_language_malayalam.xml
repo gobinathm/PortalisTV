@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A houseboat and a palm, drawn for this project. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="106"
+    android:viewportHeight="106">
+    <group
+        android:translateX="3"
+        android:translateY="4">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M66,88 Q68,59.0 75,30 l3,1 Q72,59.0 71,88 Z M76,30 Q62.1,22.0 52.8,32.8 Q62.1,29.0 76,32 Z M76,30 Q65.9,15.7 59.1,24.9 Q65.9,22.7 76,32 Z M76,30 Q73.4,13.9 71.6,22.6 Q73.4,20.9 76,32 Z M76,30 Q80.6,13.9 83.6,22.7 Q80.6,20.9 76,32 Z M76,30 Q88.0,17.8 95.9,27.5 Q88.0,24.8 76,32 Z M76,30 Q90.3,25.3 99.9,36.9 Q90.3,32.3 76,32 Z M72,33 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0 Z M77,33 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M20,80 Q22,58 46,56 Q70,58 72,80 Z M30,70 h7 v8 h-7 Z M42,70 h7 v8 h-7 Z M54,70 h7 v8 h-7 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M2,74 Q10,84 20,82 H76 Q88,82 96,72 Q92,94 78,94 H20 Q8,94 2,74 Z" />
+        <path
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="1.6"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M0,98 q6,-3 12,0 t12,0 t12,0 t12,0 t12,0 t12,0 t12,0 t12,0" />
+    </group>
+</vector>

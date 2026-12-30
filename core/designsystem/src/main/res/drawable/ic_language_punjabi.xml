@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A dhol drum, drawn for this project. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="106"
+    android:viewportHeight="106">
+    <group
+        android:translateX="3"
+        android:translateY="4">
+        <group android:rotation="-18" android:pivotX="50" android:pivotY="62">
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:fillType="evenOdd"
+                android:pathData="M22,44 Q50,28 78,44 V80 Q50,96 22,80 Z M31,44 l5,36 h-2 l-5,-36 Z M38,44 l-5,36 h-2 l5,-36 Z M43,44 l5,36 h-2 l-5,-36 Z M50,44 l-5,36 h-2 l5,-36 Z M55,44 l5,36 h-2 l-5,-36 Z M62,44 l-5,36 h-2 l5,-36 Z M64,44 l5,36 h-2 l-5,-36 Z M71,44 l-5,36 h-2 l5,-36 Z" />
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M11,62 a6,20 0 1 0 12,0 a6,20 0 1 0 -12,0 Z M77,62 a6,20 0 1 0 12,0 a6,20 0 1 0 -12,0 Z" />
+        </group>
+        <path
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="2.2"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M14,46 Q42,-4 88,40" />
+        <path
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="3"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M4,30 L15,58 M98,42 Q88,52 90,66" />
+    </group>
+</vector>

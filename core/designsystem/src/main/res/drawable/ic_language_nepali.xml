@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Himalayas and prayer flags, drawn for this project. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="106"
+    android:viewportHeight="106">
+    <group
+        android:translateX="3"
+        android:translateY="4">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M0,96 L22,52 L34,68 L56,22 L76,60 L84,50 L100,82 V96 Z M56,22 L47,41 L52,38 L56,44 L61,38 L65,40 Z" />
+        <path
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="1.2"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M2,16 Q50,40 98,8" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M12,20.5 L20,22.5 L16,30.5 Z M26,24.5 L34,25.5 L30,34.5 Z M40,26 L48,26 L44,36 Z M54,25 L62,24 L58,35 Z M68,21 L76,19 L72,31 Z M82,15 L90,12 L86,25 Z M0,96 h100 v4 h-100 Z" />
+    </group>
+</vector>

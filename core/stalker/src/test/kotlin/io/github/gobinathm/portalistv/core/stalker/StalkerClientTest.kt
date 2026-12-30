@@ -3,6 +3,8 @@ package io.github.gobinathm.portalistv.core.stalker
 import com.google.common.truth.Truth.assertThat
 import io.github.gobinathm.portalistv.core.network.HttpClients
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import okhttp3.HttpUrl
 import org.junit.After
 import org.junit.Test
@@ -220,6 +222,53 @@ class StalkerClientTest {
     fun `reads an empty guide`() = runTest {
         portal.fixtures["get_short_epg"] = "empty_list"
         assertThat(client().shortEpg("101")).isEmpty()
+    }
+
+    @Test
+    fun `lists a day's programmes and which ones were kept`() = runTest {
+        val day = client().dayGuide("101", "2026-01-01", page = 2)
+
+        assertThat(day.pageCount).isEqualTo(4)
+        assertThat(day.items.map { it.id to it.archived }).containsExactly("9001" to true, "9002" to false).inOrder()
+        val request = portal.requestsFor("get_simple_data_table").single().url
+        assertThat(request.queryParameter("type")).isEqualTo("epg")
+        assertThat(request.queryParameter("date")).isEqualTo("2026-01-01")
+        assertThat(request.queryParameter("p")).isEqualTo("2")
+    }
+
+    @Test
+    fun `resolves a past programme by its id`() = runTest {
+        assertThat(client().catchupLink("9001"))
+            .isEqualTo("http://streams.example.invalid/101/archive-1767261600-3600.m3u8?token=test")
+        val request = portal.requestsFor("create_link").single().url
+        assertThat(request.queryParameter("type")).isEqualTo("tv_archive")
+        assertThat(request.queryParameter("cmd")).isEqualTo("auto /media/9001.mpg")
+    }
+
+    @Test
+    fun `refuses a past programme the portal has no recording of`() = runTest {
+        val client = client()
+        client.catchupLink("9001")
+        // What portals send instead of a URL, with status 200.
+        portal.queued += FakePortal.ok("""{"js":{"cmd":"&ch_id=101&start=0&duration=3600","error":"server_error"}}""")
+
+        val error = runCatching { client.catchupLink("9002") }.exceptionOrNull()
+
+        assertThat(error).isInstanceOf(ProtocolException::class.java)
+    }
+
+    @Test
+    fun `reads how long a channel keeps its programmes`() {
+        fun hours(enabled: String, duration: String) = parseChannel(
+            Json.parseToJsonElement(
+                """{"id":"1","cmd":"c","enable_tv_archive":$enabled,"tv_archive_duration":$duration}""",
+            ).jsonObject,
+            endpoint = null,
+        )?.archiveHours
+
+        assertThat(hours("1", "\"120\"")).isEqualTo(120)
+        assertThat(hours("0", "\"120\"")).isEqualTo(0)
+        assertThat(hours("1", "\"\"")).isEqualTo(0)
     }
 
     @Test

@@ -28,26 +28,61 @@ Foundation first: no user-facing feature is built until security, storage, CI an
 
 ## M4 — Live TV
 - [x] Categories, channel grid, zapping, favorites, now/next
-- [ ] Meets the scroll performance budget
+- [ ] Meets the scroll performance budget (see M9)
 
 ## M5 — Movies & Series
 - [x] Paged grids, detail pages, resume, continue watching
+- [x] Search (titles and actors, on portals that support it) and a year filter
 
 ## M6 — EPG
-- [ ] Timeline guide with smooth two-dimensional scrolling
-- [ ] Guide-style Live TV: browse a category as a TV guide, with each channel's programmes along a timeline
+- [x] Timeline guide with smooth two-dimensional scrolling
+- [x] Guide-style Live TV: browse a category as a TV guide, with each channel's programmes along a timeline
 
 ## M7 — Customization
 - [x] Themes and accent, home-row editor, key mapping, parental lock
+- [x] Language categories written in their own script (हिन्दी, தமிழ், …) on Home and in the category rail
 
 ## M8 — Hardening & v1.0
-- [ ] Security self-audit (OWASP MASVS L1), license audit, `THIRD_PARTY_NOTICES.md`
-- [ ] Install guide verified on real TVs; v1.0.0 tag
+- [x] Performance pass for v1.0. P95 frame time with `ScrollBenchmark` on the Google TV Streamer: channel list 29 → 19 ms, On Demand grid 34 → 22 ms, TV guide 49 → 27 ms. What changed: the backdrop is one cached texture pass; On Demand loads three pages per update; model classes are stable for Compose; the category rail no longer redraws on page loads or focus moves; posters and guide blocks are plain modifiers instead of the TV `Card` and `Surface`; the guide measures its timeline width once instead of per row. On a Chromecast with Google TV HD, On Demand P95 went 77 → ~50 ms
+- [x] License audit, complete [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)
+- [x] In-app About screen: version, privacy summary, third-party notices
+- [x] Install guide followed from a clean clone on macOS, installed on a Google TV Streamer
+- [x] Release builds can play: R8 keep rules for libVLC (minified builds crashed on the first stream)
+- [x] Runs on an older, low-memory box: Chromecast with Google TV HD (32-bit, 1.4 GB), with light mode switched on automatically
+- [x] v1.0.0 tag
+
+## M9 — v1 polish
+- [x] On demand above Live TV on Home; Live and on-demand tiles told apart at a glance (LIVE badge and rings, play button and film edges)
+- [x] A picture and colours for every language the app knows, drawn for this project
+- [x] Player: picture size applies on every channel, 115 % and 133 % zoom, skipping while paused starts playback again, Back leaves in one press
+- [x] Black theme is fully black, for OLED TVs
+- [x] On Demand opens on rows: Continue watching, My list, Recently added, and one per category, a language's together and those watched lately first, and a poster opens to show its title's details while it's focused. A language on Home opens at its rows; See all opens the category, with the rest of its language a press away
+- [x] Catch-up: go left in the TV guide to past programmes and play them, with pause and skipping, on portals that keep them
+- [x] Home and the channel list keep their place: Back returns to the tile, card or channel that was opened
+- [x] A large On demand language opens faster: titles show as its categories load, a few at a time, instead of after all of them (Hindi: first titles after about 5 s instead of 15–25). The category lists Home loaded are reused, which should save about 3 s more; to be timed on the TV
+- [x] Player: the seek bar can be moved while the controls are showing; OK shows smaller controls without pausing
+- [ ] Meet the 16 ms [scrolling budget](ARCHITECTURE.md#performance-budget) everywhere (M4). Rows just off screen are now prepared between key presses: channel list P95 16.6 → 14.6 ms on the Google TV Streamer (one run each). By Android's own frame statistics, which count more of each frame, the On Demand grid went from 31 to 20 ms and the guide from 30–32 to 21–26 ms (two runs each way). Before that, rows that appeared in one frame spent most of it laying out text and drawing images, in the grid and the guide
+
+## v1.1
+- [ ] Release build on Linux and Windows (CI job `install-guide`, needs a first run)
+- [ ] Timeshift: pause and rewind a live channel (catch-up covers programmes that are over)
+- [ ] Programme reminders
 
 ## Later (TODO)
+No version assigned yet unless noted.
 - [ ] **Signed release APKs** on GitHub Releases: per-ABI APKs, SHA-256 checksums, build attestations, published signing-certificate fingerprint, Obtainium support. Requires developer registration where Android developer verification is enforced.
-- [ ] Optional, off-by-default "new version available" check
-- [ ] Additional content sources (M3U, Xtream)
-- [ ] Opt-in channel logos matched by name (e.g. the open iptv-org database) for portals that send none; off by default, as it contacts a third party
+- [ ] Optional, off-by-default "new version available" check that only notifies; comes with release APKs
 - [ ] Android TV home-screen channels
 - [ ] Remote control from a phone (pairing code and TLS)
+- [ ] Google Play listing (possible; nothing in the architecture prevents it)
+- [ ] Decide: Media3/ExoPlayer as a second player engine (v1 or later; libVLC and the external-player option cover playback today)
+- [ ] **v2 (or never):** additional content sources (M3U, Xtream), behind the existing `ContentSource` interface
+- [x] Channel logos for your own build, matched by name in the iptv-org database at build time (`tools/logo-pack`); never committed, optional per build
+- [x] Recently watched channels on Home
+- [x] My list for movies and series: a category pinned first in On Demand and on Home's On demand row (no extra Home row); add from the title's page or by holding OK on a poster
+- [x] Sleep timer in the player
+- [x] Light mode on TVs with 2 GB of memory or less: flat backdrop, no focus animations, smaller image cache
+- [x] **Tablets and touch** (landscape, regular tablet sizes): tap and long-press on every screen, tap and swipe in the player, hints that say "tap" when used by touch
+
+## Not planned
+- Portrait and phone-size layouts: landscape on TVs and regular tablets is enough

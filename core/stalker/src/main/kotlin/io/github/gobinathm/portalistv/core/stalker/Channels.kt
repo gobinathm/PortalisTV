@@ -17,6 +17,7 @@ internal fun parseChannel(channel: JsonObject, endpoint: HttpUrl?): Channel? {
         logoUrl = channel.string("logo")?.let { resolveLogo(it, endpoint) },
         genreId = channel.string("tv_genre_id"),
         censored = channel.flag("censored"),
+        archiveHours = if (channel.flag("enable_tv_archive")) channel.int("tv_archive_duration") ?: 0 else 0,
     )
 }
 
@@ -45,7 +46,14 @@ internal fun parseProgramme(programme: JsonObject): Programme? {
     val stop = programme.long("stop_timestamp") ?: MISSING
     // A missing time fails the check too.
     if (title == null || start == MISSING || stop <= start) return null
-    return Programme(title, programme.string("descr"), start, stop)
+    return Programme(
+        title = title,
+        description = programme.string("descr"),
+        startSeconds = start,
+        stopSeconds = stop,
+        id = programme.string("id"),
+        archived = programme.flag("mark_archive"),
+    )
 }
 
 private const val MISSING = -1L

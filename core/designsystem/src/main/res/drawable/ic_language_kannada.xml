@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A palace in the Mysore style, drawn for this project. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="106"
+    android:viewportHeight="106">
+    <group
+        android:translateX="3"
+        android:translateY="4">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M8,66 h84 v30 h-84 Z M12.5,96 V85.0 Q12.5,80.0 16,76 Q19.5,80.0 19.5,85.0 V96 Z M23.5,96 V85.0 Q23.5,80.0 27,76 Q30.5,80.0 30.5,85.0 V96 Z M34.5,96 V85.0 Q34.5,80.0 38,76 Q41.5,80.0 41.5,85.0 V96 Z M58.5,96 V85.0 Q58.5,80.0 62,76 Q65.5,80.0 65.5,85.0 V96 Z M69.5,96 V85.0 Q69.5,80.0 73,76 Q76.5,80.0 76.5,85.0 V96 Z M80.5,96 V85.0 Q80.5,80.0 84,76 Q87.5,80.0 87.5,85.0 V96 Z M44.5,96 V82.25 Q44.5,76.0 50,71 Q55.5,76.0 55.5,82.25 V96 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M5,62 h90 v4 h-90 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M38,42 h24 v20 h-24 Z M41.5,62 V54.85 Q41.5,51.6 44,49 Q46.5,51.6 46.5,54.85 V62 Z M53.5,62 V54.85 Q53.5,51.6 56,49 Q58.5,51.6 58.5,54.85 V62 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M36,40 h28 v3 h-28 Z M40.65,41 C35.15,30.2 43.95,23.0 50,17 C56.05,23.0 64.85,30.2 59.35,41 Z M49.3,11 h1.4 v8 h-1.4 Z M9,50 h10 v14 h-10 Z M8.9,51 C5.9,44.7 10.7,40.5 14,37 C17.3,40.5 22.1,44.7 19.1,51 Z M13.3,31 h1.4 v8 h-1.4 Z M25,50 h10 v14 h-10 Z M24.9,51 C21.9,44.7 26.7,40.5 30,37 C33.3,40.5 38.1,44.7 35.1,51 Z M29.3,31 h1.4 v8 h-1.4 Z M65,50 h10 v14 h-10 Z M64.9,51 C61.9,44.7 66.7,40.5 70,37 C73.3,40.5 78.1,44.7 75.1,51 Z M69.3,31 h1.4 v8 h-1.4 Z M81,50 h10 v14 h-10 Z M80.9,51 C77.9,44.7 82.7,40.5 86,37 C89.3,40.5 94.1,44.7 91.1,51 Z M85.3,31 h1.4 v8 h-1.4 Z M2,96 h96 v4 h-96 Z" />
+    </group>
+</vector>

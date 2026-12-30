@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dunes, a tent and a palm, drawn for this project. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="106"
+    android:viewportHeight="106">
+    <group
+        android:translateX="3"
+        android:translateY="4">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M70,78 Q72,55.0 79,32 l3,1 Q76,55.0 75,78 Z M80,32 Q66.1,24.0 56.8,34.8 Q66.1,31.0 80,34 Z M80,32 Q69.9,17.7 63.1,26.9 Q69.9,24.7 80,34 Z M80,32 Q77.4,15.9 75.6,24.6 Q77.4,22.9 80,34 Z M80,32 Q84.6,15.9 87.6,24.7 Q84.6,22.9 80,34 Z M80,32 Q92.0,19.8 99.9,29.5 Q92.0,26.8 80,34 Z M80,32 Q94.3,27.3 103.9,38.9 Q94.3,34.3 80,34 Z M76,35 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0 Z M81,35 a2,2 0 1 0 4,0 a2,2 0 1 0 -4,0 Z M0,82 Q26,60 52,76 T100,70 V100 H0 Z M10,66 L28,40 L46,68 L40,71 L28,50 L20,64 Z M18,20 a8,8 0 1 0 16,0 a8,8 0 1 0 -16,0 Z" />
+    </group>
+</vector>

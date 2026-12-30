@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Taj Mahal, drawn for this project. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="106"
+    android:viewportHeight="106">
+    <group
+        android:translateX="3"
+        android:translateY="4">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M24,62 h52 v34 h-52 Z M42.0,96 V80.6 Q42.0,73.6 50,68 Q58.0,73.6 58.0,80.6 V96 Z M27.5,96 V88.85 Q27.5,85.6 31.5,83 Q35.5,85.6 35.5,88.85 V96 Z M64.5,96 V88.85 Q64.5,85.6 68.5,83 Q72.5,85.6 72.5,88.85 V96 Z M27.5,79 V72.95 Q27.5,70.2 31.5,68 Q35.5,70.2 35.5,72.95 V79 Z M64.5,79 V72.95 Q64.5,70.2 68.5,68 Q72.5,70.2 72.5,72.95 V79 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M41,52 h18 v11 h-18 Z M38.52,54 C31.77,40.05 42.58,30.75 50,23 C57.42,30.75 68.22,40.05 61.48,54 Z M49.3,17 h1.4 v8 h-1.4 Z M26.32,62 C23.57,56.6 27.98,53.0 31,50 C34.02,53.0 38.42,56.6 35.67,62 Z M30.3,44 h1.4 v8 h-1.4 Z M64.33,62 C61.58,56.6 65.97,53.0 69,50 C72.03,53.0 76.42,56.6 73.67,62 Z M68.3,44 h1.4 v8 h-1.4 Z M8,44 h4 v52 h-4 Z M6.8,58 h6.4 v2 h-6.4 Z M6.8,75 h6.4 v2 h-6.4 Z M7.03,44 C5.27,40.4 8.07,38.0 10,36 C11.93,38.0 14.73,40.4 12.97,44 Z M9.3,30 h1.4 v8 h-1.4 Z M88,44 h4 v52 h-4 Z M86.8,58 h6.4 v2 h-6.4 Z M86.8,75 h6.4 v2 h-6.4 Z M87.03,44 C85.28,40.4 88.08,38.0 90,36 C91.92,38.0 94.72,40.4 92.97,44 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M89.3,30 h1.4 v8 h-1.4 Z M2,96 h96 v4 h-96 Z" />
+    </group>
+</vector>

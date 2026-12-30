@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A stupa, drawn for this project. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="106"
+    android:viewportHeight="106">
+    <group
+        android:translateX="3"
+        android:translateY="4">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M16,84 C14,46 34,32 50,32 C66,32 86,46 84,84 Z M42,22 h16 v9 h-16 Z M45,21 L55,21 L51,-1 L49,-1 Z M10,85 h80 v5 h-80 Z M5,91 h90 v5 h-90 Z M2,96 h96 v4 h-96 Z" />
+    </group>
+</vector>

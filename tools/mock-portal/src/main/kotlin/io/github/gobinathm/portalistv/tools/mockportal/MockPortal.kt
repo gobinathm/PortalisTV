@@ -30,6 +30,7 @@ class MockPortal(
 ) {
     private val tokens = ConcurrentHashMap<String, Long>()
     private val vod = MockVodApi(catalog)
+    private val guide = MockGuideApi(catalog, clock)
     private val random = SecureRandom()
 
     fun handle(request: PortalRequest): PortalResponse {
@@ -50,8 +51,11 @@ class MockPortal(
         "itv" to "get_ordered_list" -> orderedList(request)
         "itv" to "get_all_channels" -> allChannels()
         "itv" to "create_link" -> createLink(request)
-        "itv" to "get_short_epg" -> shortEpg(request)
+        "itv" to "get_short_epg" -> guide.short(request.query)
+        "epg" to "get_simple_data_table" -> guide.day(request.query)
+        "tv_archive" to "create_link" -> guide.createLink(request.query)
         "vod" to "get_categories" -> vod.categories()
+        "vod" to "get_years" -> vod.years(request.query)
         "vod" to "get_ordered_list" -> vod.orderedList(request.query)
         "vod" to "create_link" -> vod.createLink(request.query)
         else -> null
@@ -141,28 +145,6 @@ class MockPortal(
         }
     }
 
-    /** Half-hour programmes around now; filler channels have no guide, as many real channels don't. */
-    private fun shortEpg(request: PortalRequest) = buildJsonArray {
-        val channel = catalog.channels.firstOrNull { it.id.toString() == request.query["ch_id"] }
-        if (channel == null || channel.genreId == FILLER_GENRE) return@buildJsonArray
-        val size = request.query["size"]?.toIntOrNull()?.coerceIn(1, MAX_EPG_SIZE) ?: 2
-        val slot = clock() / MILLIS / SLOT_SECONDS
-        repeat(size) { i ->
-            val start = (slot + i) * SLOT_SECONDS
-            add(
-                buildJsonObject {
-                    put("id", "${channel.id}${slot + i}")
-                    put("ch_id", channel.id.toString())
-                    put("name", "${channel.name}: part ${(slot + i) % PARTS + 1}")
-                    put("descr", "A test programme on ${channel.name}.")
-                    // Real portals send the times as strings.
-                    put("start_timestamp", start.toString())
-                    put("stop_timestamp", (start + SLOT_SECONDS).toString())
-                },
-            )
-        }
-    }
-
     private fun channelJson(channel: MockChannel) = buildJsonObject {
         put("id", channel.id.toString())
         put("name", channel.name)
@@ -172,15 +154,12 @@ class MockPortal(
         put("logo", "")
         put("tv_genre_id", channel.genreId)
         put("censored", 0)
+        put("enable_tv_archive", if (catalog.keepsArchive(channel)) 1 else 0)
+        put("tv_archive_duration", "$ARCHIVE_HOURS")
     }
 
     companion object {
         const val PAGE_SIZE = 14
-        private const val FILLER_GENRE = "3"
-        private const val SLOT_SECONDS = 30L * 60
-        private const val MILLIS = 1000L
-        private const val PARTS = 12
-        private const val MAX_EPG_SIZE = 48
         const val DEFAULT_TOKEN_LIFETIME_MS = 60L * 60 * 1000
         private const val STATUS_NOT_REGISTERED = 2
         private const val WATCHDOG_SECONDS = 120

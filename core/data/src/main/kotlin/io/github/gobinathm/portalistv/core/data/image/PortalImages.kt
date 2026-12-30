@@ -1,5 +1,6 @@
 package io.github.gobinathm.portalistv.core.data.image
 
+import android.app.ActivityManager
 import android.content.Context
 import coil3.ImageLoader
 import coil3.disk.DiskCache
@@ -27,7 +28,9 @@ class PortalImages @Inject constructor(
     private val portalConfig: PortalConfig,
 ) {
     private val memoryCache by lazy {
-        MemoryCache.Builder().maxSizePercent(context, MEMORY_CACHE_PERCENT).build()
+        // Half the share on TVs with little memory, where the system needs it more than a few posters.
+        val percent = if (lowMemory(context)) LOW_MEMORY_CACHE_PERCENT else MEMORY_CACHE_PERCENT
+        MemoryCache.Builder().maxSizePercent(context, percent).build()
     }
     private val diskCache by lazy {
         DiskCache.Builder()
@@ -61,6 +64,16 @@ class PortalImages @Inject constructor(
 
     private companion object {
         const val MEMORY_CACHE_PERCENT = 0.1
+        const val LOW_MEMORY_CACHE_PERCENT = 0.05
+
+        /** The same test as the design system's light mode: 2 GiB or less, or a low-RAM device. */
+        const val LOW_MEMORY_BYTES = 2L * 1024 * 1024 * 1024
+
+        fun lowMemory(context: Context): Boolean {
+            val activityManager = context.getSystemService(ActivityManager::class.java) ?: return false
+            val info = ActivityManager.MemoryInfo().also(activityManager::getMemoryInfo)
+            return activityManager.isLowRamDevice || info.totalMem <= LOW_MEMORY_BYTES
+        }
         const val DISK_CACHE_BYTES = 32L * 1024 * 1024
     }
 }

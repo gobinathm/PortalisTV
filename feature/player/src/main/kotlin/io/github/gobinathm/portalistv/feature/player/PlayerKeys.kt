@@ -5,13 +5,13 @@ import android.view.KeyEvent.KEYCODE_0
 import android.view.KeyEvent.KEYCODE_9
 import android.view.KeyEvent.KEYCODE_CHANNEL_DOWN
 import android.view.KeyEvent.KEYCODE_CHANNEL_UP
-import android.view.KeyEvent.KEYCODE_DPAD_CENTER
 import android.view.KeyEvent.KEYCODE_DPAD_DOWN
 import android.view.KeyEvent.KEYCODE_DPAD_LEFT
 import android.view.KeyEvent.KEYCODE_DPAD_RIGHT
 import android.view.KeyEvent.KEYCODE_DPAD_UP
-import android.view.KeyEvent.KEYCODE_ENTER
+import android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
 import android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+import android.view.KeyEvent.KEYCODE_MEDIA_REWIND
 import android.view.KeyEvent.KEYCODE_NUMPAD_0
 import android.view.KeyEvent.KEYCODE_NUMPAD_9
 import io.github.gobinathm.portalistv.core.datastore.PlayerAction
@@ -26,19 +26,30 @@ private fun digitOf(code: Int): Int? = when (code) {
     else -> null
 }
 
+/** Up/Down and the remote's channel buttons, with the step each one zaps. */
+private fun zapStepOf(code: Int): Int? = when (code) {
+    KEYCODE_DPAD_UP, KEYCODE_CHANNEL_UP -> +1
+    KEYCODE_DPAD_DOWN, KEYCODE_CHANNEL_DOWN -> -1
+    else -> null
+}
+
 /**
- * Keys on the playback screen. Number keys always pick a channel; the rest act only while the
- * controls are hidden. Returns true when the key was used.
+ * Keys on the playback screen. Number keys always pick a channel, and on live TV Up/Down zap
+ * unless a side panel is open; the rest act only while the controls are hidden. Returns true
+ * when the key was used.
  */
+@Suppress("LongParameterList") // What the screen shows decides what a key does.
 internal fun PlayerViewModel.handleKey(
     event: KeyEvent,
     overlayVisible: Boolean,
+    panel: PlayerPanel?,
     playback: PlaybackState,
     player: Player,
     ui: PlayerUi,
 ): Boolean {
     val digit = digitOf(event.keyCode)
     val seek = event.keyCode == KEYCODE_DPAD_LEFT || event.keyCode == KEYCODE_DPAD_RIGHT
+    val zapStep = zapStepOf(event.keyCode)
     val bound = keyBindings[event.keyCode]
     return when {
         digit != null -> {
@@ -50,12 +61,25 @@ internal fun PlayerViewModel.handleKey(
             perform(bound, playback, player, ui)
             true
         }
+        // The control bar is a single row, so Up/Down are free to zap while it shows, as they
+        // must: a new channel shows its title and the controls for a few seconds.
+        zapStep != null && panel == null && state.value.channel != null -> {
+            zap(zapStep)
+            true
+        }
+        handleMediaKey(event, playback, player, ui.showOverlay) -> true
         overlayVisible -> false
         seek && playback.seekable -> {
             scrub(forward = event.keyCode == KEYCODE_DPAD_RIGHT, repeatCount = event.repeatCount)
             true
         }
-        else -> handleControlKey(event.keyCode, playback, player, this, ui.showOverlay)
+        // Seekable streams scrub instead; live ones show the controls. On a movie Up/Down show them
+        // too, as in other TV apps.
+        seek || zapStep != null -> {
+            ui.showOverlay()
+            true
+        }
+        else -> false
     }
 }
 
@@ -78,22 +102,20 @@ private fun PlayerViewModel.perform(action: PlayerAction, playback: PlaybackStat
     }
 }
 
-/** Keys while the controls are hidden. Returns true when the key was used. */
-private fun handleControlKey(
-    code: Int,
+/** The remote's own playback buttons, which work whatever is on the screen. Returns true when used. */
+private fun PlayerViewModel.handleMediaKey(
+    event: KeyEvent,
     playback: PlaybackState,
     player: Player,
-    viewModel: PlayerViewModel,
     showOverlay: () -> Unit,
 ): Boolean {
-    when (code) {
-        KEYCODE_DPAD_UP, KEYCODE_CHANNEL_UP -> viewModel.zap(+1)
-        KEYCODE_DPAD_DOWN, KEYCODE_CHANNEL_DOWN -> viewModel.zap(-1)
-        KEYCODE_DPAD_CENTER, KEYCODE_ENTER -> showOverlay()
-        // Seekable streams scrub instead (see handleKey); live ones show the controls.
-        KEYCODE_DPAD_LEFT, KEYCODE_DPAD_RIGHT -> showOverlay()
-        KEYCODE_MEDIA_PLAY_PAUSE ->
+    when (event.keyCode) {
+        KEYCODE_MEDIA_PLAY_PAUSE -> {
             if (playback.status == PlaybackState.Status.PAUSED) player.resume() else player.pause()
+            showOverlay()
+        }
+        KEYCODE_MEDIA_FAST_FORWARD -> scrub(forward = true, repeatCount = event.repeatCount)
+        KEYCODE_MEDIA_REWIND -> scrub(forward = false, repeatCount = event.repeatCount)
         else -> return false
     }
     return true

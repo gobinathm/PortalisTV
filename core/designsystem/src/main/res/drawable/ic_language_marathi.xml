@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Gateway of India, drawn for this project. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="106"
+    android:viewportHeight="106">
+    <group
+        android:translateX="3"
+        android:translateY="4">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M14,40 h72 v56 h-72 Z M38.0,96 V72.9 Q38.0,62.4 50,54 Q62.0,62.4 62.0,72.9 V96 Z M20.0,96 V82.8 Q20.0,76.8 25,72 Q30.0,76.8 30.0,82.8 V96 Z M70.0,96 V82.8 Q70.0,76.8 75,72 Q80.0,76.8 80.0,82.8 V96 Z M22,60 h6 v6 h-6 Z M72,60 h6 v6 h-6 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M11,36 h78 v4 h-78 Z M14,31 h72 v3 h-72 Z M13,22 h8 v74 h-8 Z M13.18,23 C10.93,18.05 14.53,14.75 17,12 C19.48,14.75 23.07,18.05 20.82,23 Z M16.3,6 h1.4 v8 h-1.4 Z M33,22 h8 v74 h-8 Z M33.17,23 C30.93,18.05 34.52,14.75 37,12 C39.48,14.75 43.08,18.05 40.83,23 Z M36.3,6 h1.4 v8 h-1.4 Z M59,22 h8 v74 h-8 Z M59.17,23 C56.92,18.05 60.52,14.75 63,12 C65.47,14.75 69.08,18.05 66.83,23 Z M62.3,6 h1.4 v8 h-1.4 Z M79,22 h8 v74 h-8 Z M79.17,23 C76.92,18.05 80.53,14.75 83,12 C85.47,14.75 89.08,18.05 86.83,23 Z M82.3,6 h1.4 v8 h-1.4 Z M37,31 Q50,18 63,31 Z M4,96 h92 v4 h-92 Z" />
+    </group>
+</vector>

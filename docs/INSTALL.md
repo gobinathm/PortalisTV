@@ -19,7 +19,7 @@ Portalis TV is not on any app store. You build it on your computer and install i
      yes | sdkmanager --licenses
      sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
      ```
-   Gradle finds the SDK through `ANDROID_HOME`, or through a `local.properties` file in the project folder containing `sdk.dir=/path/to/sdk`.
+   Gradle finds the SDK through `ANDROID_HOME`, or through a `local.properties` file in the project folder containing `sdk.dir=/path/to/sdk`. On Windows, use forward slashes in `sdk.dir` (for example, `C:/Users/you/AppData/Local/Android/Sdk`). The release build needs Android SDK Platform 37.0 and Build Tools 37.0.0; Android Studio installs missing packages when you open the project.
 3. Make sure `adb` is on your `PATH` (`adb version` should print a version). Android Studio and the command-line tools put it in `<sdk>/platform-tools`.
 
 **Windows:** run the commands below in **Git Bash** (installed with [Git for Windows](https://git-scm.com/download/win)) so the signing script works, and use `./gradlew` as shown.
@@ -50,8 +50,10 @@ If the file names end in `-unsigned.apk` instead, the signing key is missing: ru
 ```sh
 # On the TV: Wireless debugging → "Pair device with pairing code"
 adb pair <tv-ip>:<pairing-port>      # enter the 6-digit code shown on the TV
-adb connect <tv-ip>:<port>           # port shown on the Wireless debugging screen
+adb devices                          # newer TVs often connect by themselves after pairing
+adb connect <tv-ip>:<port>           # only if the TV isn't listed; port shown on the Wireless debugging screen
 ```
+Pairing is needed once per computer. Later, `adb connect` is enough, and the port changes whenever the TV restarts; `adb mdns services` shows the current one.
 **Older Android TV (network debugging):**
 ```sh
 adb connect <tv-ip>:5555             # accept the prompt on the TV
@@ -86,6 +88,21 @@ adb push portalis-profiles-….ptvb /sdcard/Android/data/io.github.gobinathm.por
 ```
 This folder is deleted when the app is uninstalled, so copy backups off the TV before uninstalling. Debug builds use `io.github.gobinathm.portalistv.debug` in the path.
 
+## 8. Channel logos for your build (optional)
+Many portals send no channel logos, so the app shows each channel's name on a colour instead. You can pack real logos into **your own** build: a tool on your computer reads your channel list, looks each channel up by name in the public [iptv-org](https://github.com/iptv-org/database) database, and writes small PNGs to `local-logos/`. The next build includes them; the TV still talks only to your portal.
+
+1. Copy `portal-check.properties.example` to `portal-check.properties` and fill in your portal address and MAC (the file is git-ignored).
+2. Make the logos (this takes a few minutes the first time):
+   ```sh
+   ./gradlew :tools:logo-pack:run
+   # or only some categories, by words in their names:
+   ./gradlew :tools:logo-pack:run --args="--only=HINDI,TAMIL"
+   ```
+   It prints how many channels matched and the size; `build/logo-pack/report.tsv` lists what each channel matched.
+3. Build and install as usual (step 4). To build **without** the logos, add `-Pportalis.logos=false` (or put `portalis.logos=false` in `gradle.properties`), or delete `local-logos/`.
+
+Run it again when your provider adds channels. Matching is by name, so some channels won't get a logo, and occasionally one gets a wrong one. `local-logos/` is git-ignored: logos are their owners' trademarks, so never commit or share them.
+
 ## Troubleshooting
 | Problem | Fix |
 |---|---|
@@ -93,6 +110,7 @@ This folder is deleted when the app is uninstalled, so copy backups off the TV b
 | `Unable to locate a Java Runtime` / `keytool: command not found` | The JDK is not on your `PATH`; see step 1.1 |
 | `Failed to find target with hash string 'android-37'` | Run `sdkmanager "platforms;android-37.0" "build-tools;37.0.0"` |
 | `adb connect` fails | TV and computer must be on the same network; re-check the IP and port; re-enable debugging |
+| `adb: more than one device/emulator` | The TV is connected twice (e.g. automatically and with `adb connect`). Run `adb devices`, then `adb disconnect <tv-ip>:<port>` for the extra entry |
 | `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | The installed build was signed with a different key. Export a backup, uninstall, then install. |
 | `INSTALL_FAILED_NO_MATCHING_ABIS` | Your TV's CPU isn't supported by this build; open an issue with `adb shell getprop ro.product.cpu.abilist` |
 | App not on the home screen | Look under **Apps → See all apps** |

@@ -7,6 +7,8 @@ import io.github.gobinathm.portalistv.core.stalker.DeviceIdentity
 import io.github.gobinathm.portalistv.core.stalker.StalkerClient
 import io.github.gobinathm.portalistv.core.stalker.StalkerConfig
 import io.github.gobinathm.portalistv.core.stalker.VodSection
+import io.github.gobinathm.portalistv.core.stalker.catchupLink
+import io.github.gobinathm.portalistv.core.stalker.dayGuide
 import io.github.gobinathm.portalistv.core.stalker.seriesContents
 import io.github.gobinathm.portalistv.core.stalker.vodCategories
 import io.github.gobinathm.portalistv.core.stalker.vodLink
@@ -78,6 +80,25 @@ class MockPortalEndToEndTest {
     }
 
     @Test
+    fun `lists and plays past programmes on channels that keep them`() = runTest {
+        now = NOON
+        val client = client()
+        val kept = client.channels(genreId = "1", page = 1).items.first()
+        assertThat(kept.archiveHours).isEqualTo(48)
+
+        val pages = (1..client.dayGuide(kept.id, "2026-01-01", page = 1).pageCount)
+            .flatMap { client.dayGuide(kept.id, "2026-01-01", it).items }
+        assertThat(pages).hasSize(48)
+        assertThat(pages.filter { it.archived }.maxOf { it.stopSeconds }).isEqualTo(NOON / 1000)
+        assertThat(client.catchupLink(pages.first().id!!)).startsWith("https://")
+        assertThat(runCatching { client.catchupLink(pages.last().id!!) }.isFailure).isTrue()
+
+        val other = client.channels(genreId = "2", page = 1).items.single()
+        assertThat(other.archiveHours).isEqualTo(0)
+        assertThat(client.dayGuide(other.id, "2026-01-01", page = 1).items.none { it.archived }).isTrue()
+    }
+
+    @Test
     fun `browses and plays on demand like a current portal`() = runTest {
         val client = client()
         assertThat(client.vodCategories(VodSection.MOVIES).map { it.title }).contains("Series")
@@ -124,6 +145,7 @@ class MockPortalEndToEndTest {
     }
 
     private companion object {
+        const val NOON = 1_767_268_800_000L // 2026-01-01 12:00 UTC
         const val MAC = "00:1A:79:00:00:01"
     }
 }

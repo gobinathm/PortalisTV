@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Brandenburg Gate, drawn for this project. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="106"
+    android:viewportHeight="106">
+    <group
+        android:translateX="3"
+        android:translateY="4">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M6,40 h88 v9 h-88 Z M10,33 h80 v5 h-80 Z M34,26 h32 v6 h-32 Z M10,52 h7 v38 h-7 Z M24,52 h7 v38 h-7 Z M38.5,52 h7 v38 h-7 Z M54.5,52 h7 v38 h-7 Z M69,52 h7 v38 h-7 Z M83,52 h7 v38 h-7 Z M6,90 h88 v6 h-88 Z M2,96 h96 v4 h-96 Z M38,25 Q42,14 47,19 L52,19 Q58,12 62,25 Z M53,8 h1.6 v12 h-1.6 Z M51.2,8 a2.6,2.6 0 1 0 5.2,0 a2.6,2.6 0 1 0 -5.2,0 Z" />
+    </group>
+</vector>

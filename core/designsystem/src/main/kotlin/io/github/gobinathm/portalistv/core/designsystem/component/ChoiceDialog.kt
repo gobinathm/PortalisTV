@@ -69,10 +69,32 @@ fun ChoiceDialog(
                     onClick = { onSelect(option.key) },
                     headlineContent = { Text(option.label) },
                     leadingContent = { RadioButton(selected = option.key == selectedKey, onClick = null) },
-                    modifier = if (index == selectedIndex) Modifier.focusRequester(focus) else Modifier,
+                    modifier = (if (index == selectedIndex) Modifier.focusRequester(focus) else Modifier)
+                        .tapToClick(onClick = { onSelect(option.key) }),
                 )
             }
         }
     }
     LaunchedEffect(Unit) { focus.requestFocus() }
+}
+
+/** A short menu of [actions] for [title]; the first has focus. Back closes it. */
+@Composable
+fun ActionDialog(title: String, actions: List<ChoiceOption>, onSelect: (String) -> Unit, onDismiss: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    DialogFrame(onDismiss) {
+        Text(title, style = MaterialTheme.typography.headlineMedium)
+        Column {
+            actions.forEachIndexed { index, action ->
+                ListItem(
+                    selected = false,
+                    onClick = { onSelect(action.key) },
+                    headlineContent = { Text(action.label) },
+                    modifier = (if (index == 0) Modifier.focusRequester(focus) else Modifier)
+                        .tapToClick(onClick = { onSelect(action.key) }),
+                )
+            }
+        }
+    }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 }

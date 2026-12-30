@@ -23,7 +23,10 @@ class FakePortal(
         "get_all_channels" to "get_all_channels",
         "create_link" to "create_link",
         "get_short_epg" to "get_short_epg",
+        "get_simple_data_table" to "epg_day",
+        "tv_archive/create_link" to "archive_create_link",
         "vod/get_categories" to "vod_categories",
+        "vod/get_years" to "vod_years",
         "vod/get_ordered_list" to "vod_list",
         "vod/create_link" to "vod_create_link",
     )

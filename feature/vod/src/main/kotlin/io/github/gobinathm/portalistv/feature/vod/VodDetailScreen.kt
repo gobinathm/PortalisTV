@@ -39,6 +39,7 @@ import androidx.tv.material3.Text
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import io.github.gobinathm.portalistv.core.designsystem.component.backdrop
+import io.github.gobinathm.portalistv.core.designsystem.component.tapToClick
 import io.github.gobinathm.portalistv.core.designsystem.theme.Radius
 import io.github.gobinathm.portalistv.core.designsystem.theme.Spacing
 import io.github.gobinathm.portalistv.core.model.Episode
@@ -68,31 +69,42 @@ fun VodDetailScreen(
                 modifier = Modifier.align(Alignment.Center).padding(Spacing.screenHorizontal),
             )
         } else {
-            DetailContent(item, state, imageLoader, onPlay, viewModel::selectSeason, viewModel::retry)
+            val play = { request: VodPlayRequest ->
+                viewModel.onPlay()
+                onPlay(request)
+            }
+            val actions = DetailActions(play, viewModel::selectSeason, viewModel::retry, viewModel::toggleMyList)
+            DetailContent(item, state, imageLoader, actions)
         }
     }
 }
 
+/** What the detail page's buttons do. */
+private class DetailActions(
+    val onPlay: (VodPlayRequest) -> Unit,
+    val onSelectSeason: (Season) -> Unit,
+    val onRetry: () -> Unit,
+    val onToggleMyList: () -> Unit,
+)
+
 @Composable
-private fun DetailContent(
-    item: VodItem,
-    state: VodDetailUiState,
-    imageLoader: ImageLoader?,
-    onPlay: (VodPlayRequest) -> Unit,
-    onSelectSeason: (Season) -> Unit,
-    onRetry: () -> Unit,
-) {
+private fun DetailContent(item: VodItem, state: VodDetailUiState, imageLoader: ImageLoader?, actions: DetailActions) {
+    val onPlay = actions.onPlay
+    val onRetry = actions.onRetry
     LazyColumn(
         contentPadding = PaddingValues(horizontal = Spacing.screenHorizontal, vertical = Spacing.screenVertical),
         verticalArrangement = Arrangement.spacedBy(Spacing.l),
     ) {
-        item(key = "header") { Header(item, state, imageLoader, onPlay) }
+        item(key = "header") { Header(item, state, imageLoader, actions) }
         if (item.isSeries) {
-            item(key = "seasons") { SeasonTabs(state, onSelectSeason) }
+            item(key = "seasons") { SeasonTabs(state, actions.onSelectSeason) }
             val season = state.selectedSeason
             when {
                 state.failed -> item(key = "failed") {
-                    Button(onClick = onRetry) { Text(stringResource(R.string.vod_retry)) }
+                    Button(
+                        onClick = onRetry,
+                        modifier = Modifier.tapToClick(onRetry)
+                    ) { Text(stringResource(R.string.vod_retry)) }
                 }
                 state.loadingSeasons -> item(key = "loading") { Hint(stringResource(R.string.vod_seasons_loading)) }
                 state.loadingEpisodes -> item(key = "loading") { Hint(stringResource(R.string.vod_episodes_loading)) }
@@ -114,7 +126,7 @@ private fun Header(
     item: VodItem,
     state: VodDetailUiState,
     imageLoader: ImageLoader?,
-    onPlay: (VodPlayRequest) -> Unit,
+    actions: DetailActions,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xl)) {
         Box(
@@ -141,7 +153,7 @@ private fun Header(
             }
             item.director?.let { Muted(stringResource(R.string.vod_director, it)) }
             item.actors?.let { Muted(stringResource(R.string.vod_cast, it)) }
-            PlayButtons(item, state, onPlay, Modifier.padding(top = Spacing.s))
+            PlayButtons(item, state, actions, Modifier.padding(top = Spacing.s))
         }
     }
 }
@@ -158,31 +170,46 @@ private fun MetaLine(item: VodItem) {
 }
 
 @Composable
-private fun PlayButtons(item: VodItem, state: VodDetailUiState, onPlay: (VodPlayRequest) -> Unit, modifier: Modifier) {
+private fun PlayButtons(item: VodItem, state: VodDetailUiState, actions: DetailActions, modifier: Modifier) {
+    val onPlay = actions.onPlay
     val focus = remember { FocusRequester() }
+    // A series not started has no play button here; My list takes the first focus then.
+    val continuable = item.isSeries && state.lastEpisode?.finished == false
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
         if (item.isSeries) {
             // Series start from an episode; offer to carry on with the last one watched.
             val last = state.lastEpisode
             if (last != null && !last.finished) {
+                val continueEpisode = { onPlay(VodPlayRequest(item, last.playback, last.subtitle, startOver = false)) }
                 Button(
-                    onClick = { onPlay(VodPlayRequest(item, last.playback, last.subtitle, startOver = false)) },
-                    modifier = Modifier.focusRequester(focus),
+                    onClick = continueEpisode,
+                    modifier = Modifier.focusRequester(focus).tapToClick(continueEpisode),
                 ) { Text(stringResource(R.string.vod_continue_episode, last.subtitle.orEmpty())) }
             }
         } else {
             val progress = state.movieProgress?.takeIf { !it.finished && it.positionMs > 0 }
-            Button(onClick = { onPlay(VodPlayRequest.movie(item)) }, modifier = Modifier.focusRequester(focus)) {
+            val play = { onPlay(VodPlayRequest.movie(item)) }
+            Button(onClick = play, modifier = Modifier.focusRequester(focus).tapToClick(play)) {
                 Text(
                     progress?.let { stringResource(R.string.vod_resume, formatTime(it.positionMs)) }
                         ?: stringResource(R.string.vod_play),
                 )
             }
             if (progress != null) {
-                OutlinedButton(onClick = { onPlay(VodPlayRequest.movie(item, startOver = true)) }) {
+                val startOver = { onPlay(VodPlayRequest.movie(item, startOver = true)) }
+                OutlinedButton(onClick = startOver, modifier = Modifier.tapToClick(startOver)) {
                     Text(stringResource(R.string.vod_start_over))
                 }
             }
+        }
+        val toggle = actions.onToggleMyList
+        val myListFocus = if (item.isSeries && !continuable) Modifier.focusRequester(focus) else Modifier
+        OutlinedButton(onClick = toggle, modifier = myListFocus.tapToClick(toggle)) {
+            Text(
+                stringResource(
+                    if (state.onMyList) R.string.vod_my_list_button_remove else R.string.vod_my_list_button_add,
+                ),
+            )
         }
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -193,10 +220,11 @@ private fun SeasonTabs(state: VodDetailUiState, onSelect: (Season) -> Unit) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
         items(state.seasons, key = { it.id }) { season ->
             val label = season.number?.let { "S$it" } ?: season.title
+            val select = { onSelect(season) }
             if (season.id == state.selectedSeasonId) {
-                Button(onClick = { onSelect(season) }) { Text(label) }
+                Button(onClick = select, modifier = Modifier.tapToClick(select)) { Text(label) }
             } else {
-                OutlinedButton(onClick = { onSelect(season) }) { Text(label) }
+                OutlinedButton(onClick = select, modifier = Modifier.tapToClick(select)) { Text(label) }
             }
         }
     }
@@ -207,6 +235,7 @@ private fun EpisodeRow(episode: Episode, progress: Float?, onClick: () -> Unit) 
     ListItem(
         selected = false,
         onClick = onClick,
+        modifier = Modifier.tapToClick(onClick),
         headlineContent = {
             Text(
                 listOfNotNull(episode.number?.let { "E$it" }, episode.title).joinToString("   "),

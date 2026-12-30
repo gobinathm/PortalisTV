@@ -113,6 +113,7 @@ private fun AccentColor.labelRes() = when (this) {
 private fun HomeRow.labelRes() = when (this) {
     HomeRow.CONTINUE_WATCHING -> R.string.settings_row_continue
     HomeRow.FAVORITES -> R.string.settings_row_favorites
+    HomeRow.RECENT_CHANNELS -> R.string.settings_row_recent
     HomeRow.LIVE_TV -> R.string.settings_row_live
     HomeRow.ON_DEMAND -> R.string.settings_row_vod
 }

@@ -13,7 +13,16 @@ import javax.inject.Singleton
 class VodItems @Inject constructor() {
     private val items = ConcurrentHashMap<String, VodItem>()
 
-    fun remember(list: List<VodItem>) = list.forEach { items[it.id] = it }
+    private val watchedIds = ConcurrentHashMap<String, String>()
+
+    /** Keeps [list], and what watching its titles is remembered as ([VodRowSource.watchedId]), if known. */
+    fun remember(list: List<VodItem>, watchedId: String? = null) = list.forEach { item ->
+        items[item.id] = item
+        if (watchedId != null) watchedIds[item.id] = watchedId
+    }
+
+    /** What watching a title is remembered as, such as its language. */
+    fun watchedIdOf(itemId: String): String? = watchedIds[itemId]
 
     operator fun get(id: String): VodItem? = items[id]
 }

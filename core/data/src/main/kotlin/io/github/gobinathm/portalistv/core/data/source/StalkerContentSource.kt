@@ -4,14 +4,17 @@ import io.github.gobinathm.portalistv.core.model.ContentSource
 import io.github.gobinathm.portalistv.core.model.Episode
 import io.github.gobinathm.portalistv.core.model.LiveCategory
 import io.github.gobinathm.portalistv.core.model.LiveChannel
+import io.github.gobinathm.portalistv.core.model.LogoPack
 import io.github.gobinathm.portalistv.core.model.PagedResult
 import io.github.gobinathm.portalistv.core.model.Programme
 import io.github.gobinathm.portalistv.core.model.Season
 import io.github.gobinathm.portalistv.core.model.SourceAccount
 import io.github.gobinathm.portalistv.core.model.SourceException
 import io.github.gobinathm.portalistv.core.model.VodCategory
+import io.github.gobinathm.portalistv.core.model.VodFilter
 import io.github.gobinathm.portalistv.core.model.VodItem
 import io.github.gobinathm.portalistv.core.model.VodPlayback
+import io.github.gobinathm.portalistv.core.model.VodYear
 import io.github.gobinathm.portalistv.core.stalker.AccountBlockedException
 import io.github.gobinathm.portalistv.core.stalker.AuthorizationException
 import io.github.gobinathm.portalistv.core.stalker.Channel
@@ -22,29 +25,43 @@ import io.github.gobinathm.portalistv.core.stalker.ProtocolException
 import io.github.gobinathm.portalistv.core.stalker.StalkerClient
 import io.github.gobinathm.portalistv.core.stalker.StalkerException
 import io.github.gobinathm.portalistv.core.stalker.VodSection
+import io.github.gobinathm.portalistv.core.stalker.catchupLink
+import io.github.gobinathm.portalistv.core.stalker.dayGuide
 import io.github.gobinathm.portalistv.core.stalker.seriesContents
 import io.github.gobinathm.portalistv.core.stalker.vodCategories
 import io.github.gobinathm.portalistv.core.stalker.vodLink
 import io.github.gobinathm.portalistv.core.stalker.vodPage
+import io.github.gobinathm.portalistv.core.stalker.vodYears
+import java.time.LocalDate
 import io.github.gobinathm.portalistv.core.stalker.VodItem as PortalVodItem
 
-/** [ContentSource] for Stalker/Ministra portals. */
+/** [ContentSource] for Stalker/Ministra portals. Channels without a logo get one from [logos] if it has one. */
 @Suppress("TooManyFunctions") // One override per ContentSource call.
 internal class StalkerContentSource(
     private val client: StalkerClient,
     override val playbackUserAgent: String?,
+    private val logos: BundledLogos,
 ) : ContentSource {
+    // Home, Live TV and On Demand each start from these.
+    private val liveCategories = KeptList {
+        client.genres().map { LiveCategory(id = it.id, title = it.title, adult = it.censored) }
+    }
+    private val vodCategories = KeptList {
+        client.vodCategories(VodSection.MOVIES).map { VodCategory(it.id, it.title, it.censored) }
+    }
+
     override suspend fun connect(): SourceAccount = mapErrors {
+        liveCategories.forget()
+        vodCategories.forget()
         client.connect().let { SourceAccount(displayName = it.name, message = it.message) }
     }
 
-    override suspend fun liveCategories(): List<LiveCategory> = mapErrors {
-        client.genres().map { LiveCategory(id = it.id, title = it.title, adult = it.censored) }
-    }
+    override suspend fun liveCategories(): List<LiveCategory> = mapErrors { liveCategories.get() }
 
     override suspend fun liveChannels(categoryId: String, page: Int): PagedResult<LiveChannel> = mapErrors {
         val result = client.channels(categoryId, page)
-        PagedResult(result.items.map { it.toLive() }, result.totalItems, result.pageCount)
+        val bundled = logos.index()
+        PagedResult(result.items.map { it.toLive(bundled) }, result.totalItems, result.pageCount)
     }
 
     override suspend fun nowNext(channel: LiveChannel): List<Programme> = programmes(channel, size = 2)
@@ -58,15 +75,39 @@ internal class StalkerContentSource(
         }
     }
 
-    override suspend fun streamUrl(channel: LiveChannel): String = mapErrors { client.createLink(channel.playbackRef) }
-
-    override suspend fun vodCategories(): List<VodCategory> = mapErrors {
-        client.vodCategories(VodSection.MOVIES).map { VodCategory(it.id, it.title, it.censored) }
+    override suspend fun pastProgrammes(channel: LiveChannel, date: LocalDate): List<Programme> = mapErrors {
+        val now = System.currentTimeMillis()
+        val found = mutableListOf<Programme>()
+        var page = 1
+        do {
+            // A day comes a few hours at a time; today's later pages are still to come, so they're not asked for.
+            val result = client.dayGuide(channel.id, date.toString(), page)
+            result.items.mapTo(found) {
+                val end = it.stopSeconds * MILLIS
+                val ref = it.id.takeIf { _ -> it.archived && end <= now }
+                Programme(it.title, it.description, it.startSeconds * MILLIS, end, ref)
+            }
+            page++
+        } while (result.items.isNotEmpty() && page <= result.pageCount.coerceAtMost(MAX_PAGES) &&
+            found.last().endMillis < now
+        )
+        found.filter { it.startMillis < now }
     }
 
-    override suspend fun vodItems(categoryId: String, page: Int): PagedResult<VodItem> = mapErrors {
-        val result = client.vodPage(VodSection.MOVIES, categoryId, page)
+    override suspend fun catchupUrl(catchupRef: String): String = mapErrors { client.catchupLink(catchupRef) }
+
+    override suspend fun streamUrl(channel: LiveChannel): String = mapErrors { client.createLink(channel.playbackRef) }
+
+    override suspend fun vodCategories(): List<VodCategory> = mapErrors { vodCategories.get() }
+
+    override suspend fun vodItems(categoryId: String, page: Int, filter: VodFilter): PagedResult<VodItem> = mapErrors {
+        val search = filter.search.trim().takeIf { it.isNotEmpty() }
+        val result = client.vodPage(VodSection.MOVIES, categoryId, page, search = search, yearId = filter.yearId)
         PagedResult(result.items.map { it.toVod() }, result.totalItems, result.pageCount)
+    }
+
+    override suspend fun vodYears(categoryId: String): List<VodYear> = mapErrors {
+        client.vodYears(VodSection.MOVIES, categoryId).map { VodYear(it.id, it.title) }
     }
 
     override suspend fun seasons(series: VodItem): List<Season> = mapErrors {
@@ -127,14 +168,15 @@ internal class StalkerContentSource(
         playbackRef = cmd,
     )
 
-    private fun Channel.toLive() = LiveChannel(
+    private fun Channel.toLive(bundledLogos: Map<String, String>) = LiveChannel(
         id = id,
         name = name,
         number = number,
-        logoUrl = logoUrl,
+        logoUrl = logoUrl ?: bundledLogos[LogoPack.key(name)],
         categoryId = genreId,
         adult = censored,
         playbackRef = cmd,
+        catchupHours = archiveHours,
     )
 }
 

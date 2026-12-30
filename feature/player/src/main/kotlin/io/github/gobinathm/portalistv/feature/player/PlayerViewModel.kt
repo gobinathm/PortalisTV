@@ -7,6 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gobinathm.portalistv.core.common.log.Log
 import io.github.gobinathm.portalistv.core.data.FavoritesRepository
 import io.github.gobinathm.portalistv.core.data.ProfileRepository
+import io.github.gobinathm.portalistv.core.data.RecentChannelsRepository
 import io.github.gobinathm.portalistv.core.data.WatchProgressRepository
 import io.github.gobinathm.portalistv.core.data.source.ContentSources
 import io.github.gobinathm.portalistv.core.datastore.PlayerAction
@@ -18,8 +19,10 @@ import io.github.gobinathm.portalistv.core.model.LiveChannel
 import io.github.gobinathm.portalistv.core.model.PagedResult
 import io.github.gobinathm.portalistv.core.model.PlayerEngine
 import io.github.gobinathm.portalistv.core.model.Programme
+import io.github.gobinathm.portalistv.core.model.RECENT_CATEGORY
 import io.github.gobinathm.portalistv.core.model.WatchProgress
 import io.github.gobinathm.portalistv.core.player.MediaSource
+import io.github.gobinathm.portalistv.core.player.PlaybackState
 import io.github.gobinathm.portalistv.core.player.Player
 import io.github.gobinathm.portalistv.core.player.PlayerFactory
 import kotlinx.coroutines.CancellationException
@@ -58,11 +61,29 @@ data class PlayerUiState(
     val guide: List<Programme> = emptyList(),
     /** What's playing when it's a movie or an episode rather than a channel. */
     val vod: VodTitle? = null,
+    /** [vod] is a past programme of a channel. */
+    val catchup: Boolean = false,
     /** Where left/right presses are taking playback; it seeks there once they pause. */
     val scrubTargetMs: Long? = null,
     /** Shown briefly after a remote button added (true) or removed (false) the channel as a favorite. */
     val favoriteChanged: Boolean? = null,
 )
+
+/**
+ * The sleep timer: [minutes] chosen (null when off), when it ends, whether the last minute has begun,
+ * and whether it has stopped playback. Kept apart from [PlayerUiState], which each channel change resets.
+ */
+data class SleepTimer(
+    val minutes: Int? = null,
+    val endsAtMillis: Long? = null,
+    val warning: Boolean = false,
+    val stopped: Boolean = false,
+)
+
+/** The sleep timer's choices, in minutes. */
+internal val SLEEP_CHOICES = listOf(15, 30, 60, 90, 120)
+private const val SLEEP_WARNING_MS = 60_000L
+private const val MINUTE_MS = 60_000L
 
 data class VodTitle(val title: String, val subtitle: String?)
 
@@ -79,6 +100,7 @@ class PlayerViewModel @Inject constructor(
     private val sources: ContentSources,
     private val settings: SettingsRepository,
     private val favorites: FavoritesRepository,
+    private val recents: RecentChannelsRepository,
     private val watchProgress: WatchProgressRepository,
     private val playerFactory: PlayerFactory,
 ) : ViewModel() {
@@ -103,6 +125,11 @@ class PlayerViewModel @Inject constructor(
     private var scrubJob: Job? = null
     private var noticeJob: Job? = null
     private var previousChannel: LiveChannel? = null
+    private var catchupPositionMs = 0L
+
+    private val _sleep = MutableStateFlow(SleepTimer())
+    val sleep: StateFlow<SleepTimer> = _sleep.asStateFlow()
+    private var sleepJob: Job? = null
 
     /** What the remote's extra buttons do; read with the settings when the screen opens. */
     var keyBindings: Map<Int, PlayerAction> = emptyMap()
@@ -178,6 +205,8 @@ class PlayerViewModel @Inject constructor(
         scrubJob = viewModelScope.launch {
             delay(SCRUB_COMMIT_MS)
             player.seekTo(target)
+            // The picture doesn't move while paused, so a skip would look stuck: play from there.
+            if (player.state.value.status == PlaybackState.Status.PAUSED) player.resume()
             _state.update { it.copy(scrubTargetMs = null) }
         }
     }
@@ -207,6 +236,31 @@ class PlayerViewModel @Inject constructor(
         _player.value?.stop()
     }
 
+    /** Starts the sleep timer for [minutes], or turns it off (null). Choosing again starts it over. */
+    fun setSleepTimer(minutes: Int?) {
+        sleepJob?.cancel()
+        if (minutes == null) {
+            _sleep.value = SleepTimer()
+            return
+        }
+        val totalMs = minutes * MINUTE_MS
+        _sleep.value = SleepTimer(minutes, endsAtMillis = System.currentTimeMillis() + totalMs)
+        sleepJob = viewModelScope.launch {
+            delay(totalMs - SLEEP_WARNING_MS)
+            _sleep.update { it.copy(warning = true) }
+            delay(SLEEP_WARNING_MS)
+            onBackground()
+            _sleep.value = SleepTimer(stopped = true)
+        }
+    }
+
+    /** A button pressed after the sleep timer stopped playback: carry on watching. */
+    fun wakeFromSleep() {
+        if (!_sleep.value.stopped) return
+        _sleep.value = SleepTimer()
+        onForeground()
+    }
+
     /** Re-tunes on return: links expire, so a fresh one is requested. A movie resumes where it stopped. */
     fun onForeground() {
         val request = vod
@@ -217,11 +271,13 @@ class PlayerViewModel @Inject constructor(
         val contentSource = source ?: return
         tuneJob?.cancel()
         progressJob?.cancel()
-        _state.update { PlayerUiState(vod = request.title, pictureInPicture = it.pictureInPicture) }
+        _state.update {
+            PlayerUiState(vod = request.title, catchup = request.isCatchup, pictureInPicture = it.pictureInPicture)
+        }
         tuneJob = viewModelScope.launch {
             try {
-                val url = contentSource.vodStreamUrl(request.playback)
-                val startMs = if (resume) watchProgress.get(profileId, request.playback)?.resumeMs ?: 0 else 0
+                val url = contentSource.urlOf(request)
+                val startMs = if (resume) resumePosition(request) else 0
                 val media = MediaSource(
                     url,
                     listOfNotNull(request.title.title, request.title.subtitle).joinToString("  ·  "),
@@ -251,12 +307,20 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
+    private suspend fun resumePosition(request: VodRequest): Long =
+        if (request.isCatchup) catchupPositionMs else watchProgress.get(profileId, request.playback)?.resumeMs ?: 0
+
     /** Stores the position of the movie or episode playing; nothing for live TV or before it starts. */
     private fun saveProgress() {
         val request = vod
         // Nothing to keep before the stream has started, or for live TV.
         val playback = _player.value?.state?.value?.takeIf { it.durationMs > 0 && it.positionMs > 0 }
         if (request == null || playback == null) return
+        if (request.isCatchup) {
+            // Only for coming back to the app: the portal deletes it in a few days, so it isn't listed on Home.
+            catchupPositionMs = playback.positionMs
+            return
+        }
         val progress = WatchProgress(
             playback = request.playback,
             title = request.title.title,
@@ -271,16 +335,18 @@ class PlayerViewModel @Inject constructor(
         progressScope.launch { watchProgress.save(profileId, progress) }
     }
 
-    /** Favorites come from the device; other categories page through the portal. */
-    private fun lineup(contentSource: ContentSource, showAdult: Boolean): ChannelLineup =
-        if (categoryId == FAVORITES_CATEGORY) {
-            ChannelLineup(
-                fetch = { favorites.getChannels(profileId).let { PagedResult(it, it.size, pageCount = 1) } },
-                showAdult = showAdult,
-            )
-        } else {
-            ChannelLineup(contentSource, categoryId, showAdult)
-        }
+    /** Favorites and recent channels come from the device; other categories page through the portal. */
+    private fun lineup(contentSource: ContentSource, showAdult: Boolean): ChannelLineup = when (categoryId) {
+        FAVORITES_CATEGORY -> ChannelLineup(
+            fetch = { favorites.getChannels(profileId).let { PagedResult(it, it.size, pageCount = 1) } },
+            showAdult = showAdult,
+        )
+        RECENT_CATEGORY -> ChannelLineup(
+            fetch = { recents.getChannels(profileId).let { PagedResult(it, it.size, pageCount = 1) } },
+            showAdult = showAdult,
+        )
+        else -> ChannelLineup(contentSource, categoryId, showAdult)
+    }
 
     private fun tune(channel: LiveChannel) {
         val contentSource = source ?: return
@@ -306,6 +372,8 @@ class PlayerViewModel @Inject constructor(
                 } else {
                     _state.update { it.copy(resolving = false, externalStream = media) }
                 }
+                // Not the tune job: zapping on would cancel it before the channel is remembered.
+                progressScope.launch { recents.record(profileId, channel) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {
@@ -339,3 +407,6 @@ class PlayerViewModel @Inject constructor(
         private const val TAG = "Player"
     }
 }
+
+private suspend fun ContentSource.urlOf(request: VodRequest): String =
+    if (request.isCatchup) catchupUrl(request.playback.itemId) else vodStreamUrl(request.playback)

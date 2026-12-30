@@ -9,6 +9,11 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import io.github.gobinathm.portalistv.core.model.ALL_CATEGORIES
 import io.github.gobinathm.portalistv.core.model.FAVORITES_CATEGORY
+import io.github.gobinathm.portalistv.core.model.LiveChannel
+import io.github.gobinathm.portalistv.core.model.MY_LIST_CATEGORY
+import io.github.gobinathm.portalistv.core.model.Programme
+import io.github.gobinathm.portalistv.core.model.RECENT_CATEGORY
+import io.github.gobinathm.portalistv.core.model.VodCategory
 import io.github.gobinathm.portalistv.core.model.WatchProgress
 import io.github.gobinathm.portalistv.feature.home.HomeActions
 import io.github.gobinathm.portalistv.feature.home.HomeScreen
@@ -19,10 +24,13 @@ import io.github.gobinathm.portalistv.feature.player.PlayerScreen
 import io.github.gobinathm.portalistv.feature.profiles.editor.ProfileEditorScreen
 import io.github.gobinathm.portalistv.feature.profiles.editor.ProfileEditorViewModel
 import io.github.gobinathm.portalistv.feature.profiles.list.ProfilesScreen
+import io.github.gobinathm.portalistv.feature.settings.AboutScreen
 import io.github.gobinathm.portalistv.feature.settings.ParentalGate
 import io.github.gobinathm.portalistv.feature.settings.SettingsScreen
 import io.github.gobinathm.portalistv.feature.vod.VodBrowseScreen
 import io.github.gobinathm.portalistv.feature.vod.VodDetailScreen
+import io.github.gobinathm.portalistv.feature.vod.VodHomeActions
+import io.github.gobinathm.portalistv.feature.vod.VodHomeScreen
 import io.github.gobinathm.portalistv.feature.vod.VodPlayRequest
 import kotlinx.serialization.Serializable
 
@@ -31,6 +39,9 @@ private data object ProfilesRoute
 
 @Serializable
 private data object SettingsRoute
+
+@Serializable
+private data object AboutRoute
 
 /**
  * Edits a profile, or creates one when [profileId] is 0. The property name is the argument key
@@ -47,9 +58,22 @@ private data class HomeRoute(val profileId: Long)
 @Serializable
 private data class LiveRoute(val profileId: Long, val categoryId: String = ALL_CATEGORIES)
 
-/** On demand opened at [categoryId]. Names match VodBrowseViewModel's args. */
+/** The On Demand page, at the row holding [startCategoryId] if given. Names match VodHomeViewModel's args. */
 @Serializable
-private data class VodRoute(val profileId: Long, val categoryId: String = ALL_CATEGORIES)
+private data class VodHomeRoute(val profileId: Long, val startCategoryId: String? = null)
+
+/**
+ * On demand opened at [categoryId], among its language's categories if [groupKey] is given (all of them
+ * without a category), or showing the results of [search].
+ * Names match VodBrowseViewModel's args.
+ */
+@Serializable
+private data class VodRoute(
+    val profileId: Long,
+    val categoryId: String = ALL_CATEGORIES,
+    val groupKey: String? = null,
+    val search: String? = null,
+)
 
 /** Names match VodDetailViewModel's args. */
 @Serializable
@@ -68,6 +92,7 @@ private data class VodPlayerRoute(
     val vodPosterUrl: String?,
     val vodIsSeries: Boolean,
     val vodStartOver: Boolean = false,
+    val vodIsCatchup: Boolean = false,
 )
 
 private fun VodPlayRequest.toRoute(profileId: Long) = VodPlayerRoute(
@@ -95,6 +120,21 @@ private fun WatchProgress.toRoute(profileId: Long) = VodPlayerRoute(
     vodIsSeries = isSeries,
 )
 
+/** A past programme on [channel], which plays like a movie. */
+private fun catchupRoute(profileId: Long, channel: LiveChannel, programme: Programme, catchupRef: String) =
+    VodPlayerRoute(
+        profileId = profileId,
+        vodItemId = catchupRef,
+        vodSeasonId = null,
+        vodEpisodeId = null,
+        vodPlaybackRef = null,
+        vodTitle = programme.title,
+        vodSubtitle = channel.name,
+        vodPosterUrl = null,
+        vodIsSeries = false,
+        vodIsCatchup = true,
+    )
+
 /** A category as a TV guide. Names match LiveViewModel's args, which the guide shares. */
 @Serializable
 private data class GuideRoute(val profileId: Long, val categoryId: String)
@@ -117,8 +157,14 @@ fun PortalisNavHost() {
             )
         }
         composable<SettingsRoute> {
-            ParentalGate(onLeave = { navController.popBackStack() }) { SettingsScreen() }
+            ParentalGate(onLeave = { navController.popBackStack() }) {
+                SettingsScreen(
+                    version = BuildConfig.VERSION_NAME,
+                    onAbout = { navController.navigate(AboutRoute) },
+                )
+            }
         }
+        composable<AboutRoute> { AboutScreen(version = BuildConfig.VERSION_NAME) }
         composable<ProfileEditorRoute> {
             ParentalGate(onLeave = { navController.popBackStack() }) {
                 ProfileEditorScreen(onDone = { navController.popBackStack() })
@@ -134,11 +180,17 @@ fun PortalisNavHost() {
                             PlayerRoute(profileId, FAVORITES_CATEGORY, page = 1, channelId = channel.id),
                         )
                     },
+                    onPlayRecent = { channel ->
+                        navController.navigate(
+                            PlayerRoute(profileId, RECENT_CATEGORY, page = 1, channelId = channel.id),
+                        )
+                    },
                     onPlayChannel = { channel, categoryId ->
                         navController.navigate(PlayerRoute(profileId, categoryId, page = 1, channelId = channel.id))
                     },
                     onResume = { progress -> navController.navigate(progress.toRoute(profileId)) },
-                    onOpenVodCategory = { category -> navController.navigate(VodRoute(profileId, category.id)) },
+                    onOpenVodCategory = { category -> navController.openVodCategory(profileId, category) },
+                    onOpenVodGroup = { key -> navController.navigate(VodRoute(profileId, groupKey = key)) },
                     onSwitchProfile = { navController.popBackStack() },
                     onSettings = { navController.navigate(SettingsRoute) },
                 ),
@@ -147,6 +199,13 @@ fun PortalisNavHost() {
         liveTv(navController)
         onDemand(navController)
     }
+}
+
+/** The On Demand page, at [category]'s row. My list and adult categories have none and open their posters. */
+private fun NavController.openVodCategory(profileId: Long, category: VodCategory) = when {
+    category.id == ALL_CATEGORIES -> navigate(VodHomeRoute(profileId))
+    category.id == MY_LIST_CATEGORY || category.adult -> navigate(VodRoute(profileId, category.id))
+    else -> navigate(VodHomeRoute(profileId, startCategoryId = category.id))
 }
 
 private fun NavGraphBuilder.liveTv(navController: NavController) {
@@ -165,6 +224,11 @@ private fun NavGraphBuilder.liveTv(navController: NavController) {
             onPlay = { channel, categoryId, page ->
                 navController.navigate(PlayerRoute(profileId, categoryId, page, channel.id))
             },
+            onPlayPast = { channel, programme ->
+                programme.catchupRef?.let {
+                    navController.navigate(catchupRoute(profileId, channel, programme, it))
+                }
+            },
         )
     }
     composable<PlayerRoute> {
@@ -173,6 +237,18 @@ private fun NavGraphBuilder.liveTv(navController: NavController) {
 }
 
 private fun NavGraphBuilder.onDemand(navController: NavController) {
+    composable<VodHomeRoute> { entry ->
+        val profileId = entry.toRoute<VodHomeRoute>().profileId
+        VodHomeScreen(
+            VodHomeActions(
+                onOpen = { item -> navController.navigate(VodDetailRoute(profileId, item.id)) },
+                onResume = { progress -> navController.navigate(progress.toRoute(profileId)) },
+                onAllCategories = { navController.navigate(VodRoute(profileId)) },
+                onSearch = { text -> navController.navigate(VodRoute(profileId, search = text)) },
+                onSeeAll = { row -> navController.navigate(VodRoute(profileId, row.categoryId, row.groupKey)) },
+            ),
+        )
+    }
     composable<VodRoute> { entry ->
         val profileId = entry.toRoute<VodRoute>().profileId
         VodBrowseScreen(onOpen = { item -> navController.navigate(VodDetailRoute(profileId, item.id)) })

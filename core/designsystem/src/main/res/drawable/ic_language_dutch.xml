@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A windmill, drawn for this project. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="106"
+    android:viewportHeight="106">
+    <group
+        android:translateX="3"
+        android:translateY="4">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M38,46 H62 L70,96 H30 Z M45.0,96 V87.2 Q45.0,83.2 50,80 Q55.0,83.2 55.0,87.2 V96 Z M47,60 h6 v7 h-6 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M37,46 Q38,30 50,29 Q62,30 63,46 Z" />
+        <group android:rotation="20" android:pivotX="50" android:pivotY="38">
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M49,0 h2 v38 h-2 Z" />
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:fillType="evenOdd"
+                android:pathData="M51,1 h9 v28 h-9 Z M53,4 h5 v5 h-5 Z M53,12 h5 v5 h-5 Z M53,20 h5 v5 h-5 Z" />
+        </group>
+        <group android:rotation="110" android:pivotX="50" android:pivotY="38">
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M49,0 h2 v38 h-2 Z" />
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:fillType="evenOdd"
+                android:pathData="M51,1 h9 v28 h-9 Z M53,4 h5 v5 h-5 Z M53,12 h5 v5 h-5 Z M53,20 h5 v5 h-5 Z" />
+        </group>
+        <group android:rotation="200" android:pivotX="50" android:pivotY="38">
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M49,0 h2 v38 h-2 Z" />
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:fillType="evenOdd"
+                android:pathData="M51,1 h9 v28 h-9 Z M53,4 h5 v5 h-5 Z M53,12 h5 v5 h-5 Z M53,20 h5 v5 h-5 Z" />
+        </group>
+        <group android:rotation="290" android:pivotX="50" android:pivotY="38">
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M49,0 h2 v38 h-2 Z" />
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:fillType="evenOdd"
+                android:pathData="M51,1 h9 v28 h-9 Z M53,4 h5 v5 h-5 Z M53,12 h5 v5 h-5 Z M53,20 h5 v5 h-5 Z" />
+        </group>
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M47,38 a3,3 0 1 0 6,0 a3,3 0 1 0 -6,0 Z M2,96 h96 v4 h-96 Z" />
+    </group>
+</vector>

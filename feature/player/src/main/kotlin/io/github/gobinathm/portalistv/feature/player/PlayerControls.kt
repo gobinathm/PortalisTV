@@ -4,11 +4,9 @@ import android.text.format.DateFormat
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -35,6 +34,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.IconButton
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import io.github.gobinathm.portalistv.core.designsystem.component.tapToClick
 import io.github.gobinathm.portalistv.core.designsystem.theme.Spacing
 import io.github.gobinathm.portalistv.core.model.nowNext
 import io.github.gobinathm.portalistv.core.player.PlaybackState
@@ -45,73 +45,117 @@ import java.util.Date
 
 private const val MILLIS_PER_SECOND = 1000L
 private const val SECONDS_PER_MINUTE = 60
-private val ProgressHeight = 4.dp
-private val ControlSize = 56.dp
-private val ControlIconSize = 28.dp
+private val ControlSize = 40.dp
+private val ControlIconSize = 20.dp
 
 /** Dark enough behind the controls that text burned into the video doesn't compete with them. */
 internal val ScrimColors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f), Color.Black.copy(alpha = 0.95f))
 
 /** The side panels the control bar opens. */
-internal enum class PlayerPanel { TRACKS, PICTURE }
+internal enum class PlayerPanel { TRACKS, PICTURE, SLEEP }
 
 /**
  * The control bar: title, progress for seekable streams, and a row of icon buttons whose name shows
  * under the focused one. [returnFocusTo] is the panel just closed, so its button gets focus back.
+ * A movie or recording starts on its seek bar, where left/right skip through [onScrub] and OK pauses.
  */
 @Composable
 internal fun ControlsOverlay(
     ui: PlayerUiState,
     playback: PlaybackState,
     player: Player,
+    sleep: SleepTimer,
     returnFocusTo: PlayerPanel?,
     onOpenPanel: (PlayerPanel) -> Unit,
+    onScrub: (forward: Boolean, repeatCount: Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val playFocus = remember { FocusRequester() }
-    val tracksFocus = remember { FocusRequester() }
-    val pictureFocus = remember { FocusRequester() }
+    val focus = remember { ControlsFocus() }
     Column(
         modifier = modifier
             .fillMaxWidth()
             .background(Brush.verticalGradient(ScrimColors))
             .padding(horizontal = Spacing.screenHorizontal)
-            .padding(top = Spacing.xl * 2, bottom = Spacing.screenVertical),
-        verticalArrangement = Arrangement.spacedBy(Spacing.m),
+            .padding(top = Spacing.xl, bottom = Spacing.screenVertical),
+        verticalArrangement = Arrangement.spacedBy(Spacing.s),
     ) {
         // Live HLS reports itself seekable within its short window; a progress bar there only confuses.
         val live = ui.channel != null
         TitleRow(ui, live)
-        if (!live && playback.seekable && playback.durationMs > 0) Progress(playback)
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.l)) {
-            val paused = playback.status == Status.PAUSED
-            ControlButton(
-                icon = if (paused) R.drawable.ic_player_play else R.drawable.ic_player_pause,
-                label = stringResource(if (paused) R.string.player_play else R.string.player_pause),
-                onClick = { if (paused) player.resume() else player.pause() },
-                focusRequester = playFocus,
-            )
-            ControlButton(
-                icon = R.drawable.ic_player_subtitles,
-                label = stringResource(R.string.player_audio_subtitles),
-                onClick = { onOpenPanel(PlayerPanel.TRACKS) },
-                focusRequester = tracksFocus,
-            )
-            ControlButton(
-                icon = R.drawable.ic_player_aspect,
-                label = stringResource(R.string.player_aspect, stringResource(playback.aspect.labelRes())),
-                onClick = { onOpenPanel(PlayerPanel.PICTURE) },
-                focusRequester = pictureFocus,
+        val seekBar = !live && playback.seekable && playback.durationMs > 0
+        val playPause = { if (playback.status == Status.PAUSED) player.resume() else player.pause() }
+        if (seekBar) {
+            SeekBar(
+                playback,
+                ui.scrubTargetMs,
+                onScrub,
+                playPause,
+                Modifier.focusRequester(focus.seek).focusProperties { down = focus.play },
             )
         }
+        ControlButtons(playback, sleep, focus, playPause, onOpenPanel)
     }
     LaunchedEffect(Unit) {
-        val target = when (returnFocusTo) {
-            PlayerPanel.TRACKS -> tracksFocus
-            PlayerPanel.PICTURE -> pictureFocus
-            null -> playFocus
+        focus.request(returnFocusTo)
+    }
+}
+
+/** The controls that can take focus. */
+private class ControlsFocus {
+    val seek = FocusRequester()
+    val play = FocusRequester()
+    val tracks = FocusRequester()
+    val picture = FocusRequester()
+    val sleep = FocusRequester()
+
+    /** The button of the panel just [closed]; without one, the seek bar, or Play on live TV, which has no bar. */
+    fun request(closed: PlayerPanel?) {
+        val onBar = closed == null && runCatching { seek.requestFocus() }.getOrDefault(false)
+        if (onBar) return
+        val button = when (closed) {
+            PlayerPanel.TRACKS -> tracks
+            PlayerPanel.PICTURE -> picture
+            PlayerPanel.SLEEP -> sleep
+            null -> play
         }
-        runCatching { target.requestFocus() }
+        runCatching { button.requestFocus() }
+    }
+}
+
+@Composable
+private fun ControlButtons(
+    playback: PlaybackState,
+    sleep: SleepTimer,
+    focus: ControlsFocus,
+    onPlayPause: () -> Unit,
+    onOpenPanel: (PlayerPanel) -> Unit,
+) {
+    val paused = playback.status == Status.PAUSED
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.l)) {
+        ControlButton(
+            icon = if (paused) R.drawable.ic_player_play else R.drawable.ic_player_pause,
+            label = stringResource(if (paused) R.string.player_play else R.string.player_pause),
+            onClick = onPlayPause,
+            focusRequester = focus.play,
+        )
+        ControlButton(
+            icon = R.drawable.ic_player_subtitles,
+            label = stringResource(R.string.player_audio_subtitles),
+            onClick = { onOpenPanel(PlayerPanel.TRACKS) },
+            focusRequester = focus.tracks,
+        )
+        ControlButton(
+            icon = R.drawable.ic_player_aspect,
+            label = stringResource(R.string.player_aspect, stringResource(playback.aspect.labelRes())),
+            onClick = { onOpenPanel(PlayerPanel.PICTURE) },
+            focusRequester = focus.picture,
+        )
+        ControlButton(
+            icon = R.drawable.ic_player_sleep,
+            label = sleepLabel(sleep),
+            onClick = { onOpenPanel(PlayerPanel.SLEEP) },
+            focusRequester = focus.sleep,
+        )
     }
 }
 
@@ -126,7 +170,7 @@ private fun TitleRow(ui: PlayerUiState, live: Boolean) {
         if (live) {
             Text(
                 stringResource(R.string.player_live),
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium,
                 color = Color.White,
                 modifier = Modifier
                     .background(MaterialTheme.colorScheme.error, RoundedCornerShape(Spacing.xs))
@@ -136,22 +180,22 @@ private fun TitleRow(ui: PlayerUiState, live: Boolean) {
         channel.number?.let {
             Text(
                 it.toString(),
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Text(channel.name, style = MaterialTheme.typography.headlineMedium, maxLines = 1)
+        Text(channel.name, style = MaterialTheme.typography.titleLarge, maxLines = 1)
     }
     NowPlaying(ui)
 }
 
 @Composable
 private fun VodTitleRow(title: VodTitle) {
-    Text(title.title, style = MaterialTheme.typography.headlineMedium, maxLines = 1)
+    Text(title.title, style = MaterialTheme.typography.titleLarge, maxLines = 1)
     title.subtitle?.let {
         Text(
             it,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -172,7 +216,7 @@ private fun NowPlaying(ui: PlayerUiState) {
     if (parts.isNotEmpty()) {
         Text(
             parts.joinToString("   ·   "),
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -194,6 +238,7 @@ private fun ControlButton(
             onClick = onClick,
             modifier = Modifier
                 .size(ControlSize)
+                .tapToClick(onClick)
                 .focusRequester(focusRequester)
                 .onFocusChanged { focused = it.isFocused },
         ) {
@@ -201,37 +246,10 @@ private fun ControlButton(
         }
         Text(
             label,
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.labelMedium,
             maxLines = 1,
             modifier = Modifier.alpha(if (focused) 1f else 0f),
         )
-    }
-}
-
-@Composable
-internal fun Progress(playback: PlaybackState) {
-    val fraction = (playback.positionMs.toFloat() / playback.durationMs).coerceIn(0f, 1f)
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(ProgressHeight)
-                .background(Color.White.copy(alpha = 0.3f), RoundedCornerShape(ProgressHeight)),
-        ) {
-            Box(
-                Modifier
-                    .fillMaxWidth(fraction)
-                    .height(ProgressHeight)
-                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(ProgressHeight)),
-            )
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(formatTime(playback.positionMs), style = MaterialTheme.typography.bodyMedium)
-            Text(
-                "-" + formatTime((playback.durationMs - playback.positionMs).coerceAtLeast(0)),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
     }
 }
 
@@ -240,6 +258,7 @@ internal fun Progress(playback: PlaybackState) {
 internal fun PlaybackStatus(ui: PlayerUiState, playback: PlaybackState, modifier: Modifier = Modifier) {
     val message = when {
         ui.noExternalPlayer -> stringResource(R.string.player_no_external)
+        ui.linkFailed && ui.catchup -> stringResource(R.string.player_error_catchup)
         ui.linkFailed -> stringResource(R.string.player_error_link)
         playback.status == Status.ERROR -> stringResource(R.string.player_error_stream)
         ui.resolving || playback.status == Status.OPENING -> stringResource(R.string.player_loading)
@@ -262,3 +281,13 @@ internal fun formatTime(ms: Long): String {
     val seconds = totalSeconds % SECONDS_PER_MINUTE
     return if (hours > 0) "%d:%02d:%02d".format(hours, minutes, seconds) else "%d:%02d".format(minutes, seconds)
 }
+
+/** "Sleep timer", or with the minutes left when it's on. */
+@Composable
+private fun sleepLabel(sleep: SleepTimer): String {
+    val endsAt = sleep.endsAtMillis ?: return stringResource(R.string.player_sleep)
+    val minutesLeft = ((endsAt - System.currentTimeMillis() + MINUTE_MS - 1) / MINUTE_MS).coerceAtLeast(1)
+    return stringResource(R.string.player_sleep_on, stringResource(R.string.player_sleep_minutes, minutesLeft.toInt()))
+}
+
+private const val MINUTE_MS = 60_000L
