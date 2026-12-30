@@ -2,7 +2,7 @@
 
 An open-source, privacy-first Android TV player for **your own** Stalker/Ministra-compatible IPTV portal.
 
-> **Status: early development.** Nothing is usable yet. See the [roadmap](docs/ROADMAP.md).
+> **Status: in active development.** Live TV, On Demand and the program guide work on Android TV. See the [roadmap](docs/ROADMAP.md) for what is done and what is next.
 
 ## What it is
 - A native, remote-friendly TV interface with smooth scrolling through Live TV, Movies, Series and the program guide.

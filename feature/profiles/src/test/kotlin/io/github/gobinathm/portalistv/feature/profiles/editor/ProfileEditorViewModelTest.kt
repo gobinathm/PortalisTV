@@ -247,6 +247,8 @@ private class FakeProfileRepository : ProfileRepository {
         return if (profile.id == 0L) add(profile) else profile.id.also { store.value += it to profile }
     }
 
+    override suspend fun saveAll(profiles: List<Profile>) = error("unused")
+
     override suspend fun delete(id: Long) {
         store.value -= id
     }

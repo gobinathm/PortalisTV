@@ -125,6 +125,8 @@ internal object FakeProfiles : ProfileRepository {
 
     override suspend fun save(profile: Profile): Long = profile.id
 
+    override suspend fun saveAll(profiles: List<Profile>) = Unit
+
     override suspend fun delete(id: Long) = Unit
 }
 

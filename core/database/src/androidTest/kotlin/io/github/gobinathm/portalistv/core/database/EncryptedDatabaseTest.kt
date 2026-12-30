@@ -72,6 +72,22 @@ class EncryptedDatabaseTest {
     }
 
     @Test
+    fun savesAllProfilesOrNone() = runTest {
+        open(key).useDb { db ->
+            val dao = db.profileDao()
+            val id = dao.insert(TestProfiles.minimal().toEntity())
+            val renamed = TestProfiles.minimal().copy(id = id, name = "Renamed").toEntity()
+            val missing = TestProfiles.full().copy(id = 99).toEntity()
+
+            assertThat(runCatching { dao.saveAll(listOf(renamed, missing)) }.isFailure).isTrue()
+            assertThat(dao.observeAll().first().map { it.name }).containsExactly("Minimal")
+
+            dao.saveAll(listOf(renamed, TestProfiles.full().toEntity()))
+            assertThat(dao.observeAll().first().map { it.name }).containsExactly("Renamed", "Full")
+        }
+    }
+
+    @Test
     fun keepsFavoritesPerProfileInOrderAdded() = runTest {
         open(key).useDb { db ->
             val profileId = db.profileDao().insert(TestProfiles.minimal().toEntity())
