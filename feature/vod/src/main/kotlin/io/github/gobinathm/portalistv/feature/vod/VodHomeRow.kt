@@ -68,6 +68,9 @@ internal class CardFocus(initial: String?, private val startRow: String? = null,
         if (target == null && (startRow == null || rowId == startRow)) target = key
         return key == target
     }
+
+    /** Whether focus goes back to one of the cards [cardIds] in the row [rowId]. */
+    fun returnsTo(rowId: String, cardIds: List<String>): Boolean = cardIds.any { cardKey(rowId, it) == target }
 }
 
 private fun cardKey(rowId: String, cardId: String) = "$rowId/$cardId"
@@ -93,7 +96,8 @@ internal fun ContinueRow(
 ) {
     val labels = factLabels()
     val first = remember { FocusRequester() }
-    PosterRow(stringResource(R.string.vod_continue), first) {
+    val entry = if (focus.returnsTo(CONTINUE_ROW, items.map { it.playback.itemId })) focus.requester else first
+    PosterRow(stringResource(R.string.vod_continue), entry) {
         itemsIndexed(items, key = { _, progress -> progress.playback.itemId }) { index, progress ->
             PosterImageCard(
                 title = progress.title,
@@ -127,7 +131,8 @@ internal fun TitlesRow(row: VodRow, imageLoader: ImageLoader?, actions: VodRowAc
         VodHomeViewModel.MY_LIST_ROW -> stringResource(R.string.vod_my_list)
         else -> row.source.title
     }
-    PosterRow(title, firstTitle) {
+    val returns = items != null && focus.returnsTo(rowId, items.map { it.id } + SEE_ALL_CARD)
+    PosterRow(title, if (returns) focus.requester else firstTitle) {
         if (items == null) {
             item(key = STATUS_CARD) {
                 val status = if (row.failed) R.string.vod_retry else R.string.vod_loading
@@ -189,7 +194,7 @@ private fun LazyListScope.titles(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PosterRow(title: String, first: FocusRequester, cards: LazyListScope.() -> Unit) {
+private fun PosterRow(title: String, entry: FocusRequester, cards: LazyListScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Text(
             title,
@@ -197,9 +202,9 @@ private fun PosterRow(title: String, first: FocusRequester, cards: LazyListScope
             modifier = Modifier.padding(horizontal = Spacing.screenHorizontal),
         )
         LazyRow(
-            // Coming back to a row returns to the card left there; a new row starts at its first card,
-            // not the one below an open poster's middle.
-            modifier = Modifier.focusRestorer(first),
+            // Coming back to a row returns to the card left there; a new row starts at [entry], its first
+            // card or the one the page was left at, not the one below an open poster's middle.
+            modifier = Modifier.focusRestorer(entry),
             contentPadding = PaddingValues(horizontal = Spacing.screenHorizontal, vertical = Spacing.s),
             horizontalArrangement = Arrangement.spacedBy(Spacing.m),
             content = cards,

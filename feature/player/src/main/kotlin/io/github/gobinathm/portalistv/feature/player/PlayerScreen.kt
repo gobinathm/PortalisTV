@@ -1,6 +1,7 @@
 package io.github.gobinathm.portalistv.feature.player
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
@@ -174,7 +175,17 @@ private fun LayerEffects(
 @Composable
 private fun BoxScope.Problem(problem: PlaybackProblem, ui: PlayerUiState, viewModel: PlayerViewModel) {
     val nextChannel = { viewModel.zap(+1) }.takeIf { ui.channel != null }
-    ProblemPanel(problem, ui, viewModel::retry, nextChannel, Modifier.align(Alignment.Center))
+    val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val back = remember(dispatcher) { BackPress { dispatcher?.onBackPressed() } }
+    // The player keeps showing the last picture of what played before.
+    Box(Modifier.matchParentSize().background(Color.Black))
+    ProblemPanel(
+        problem,
+        ui,
+        viewModel::retry,
+        nextChannel,
+        Modifier.align(Alignment.Center).onPreviewKeyEvent(back::onKey),
+    )
 }
 
 /** Messages over the picture: loading and errors in the middle, a typed channel number at the top. */
