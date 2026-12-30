@@ -22,6 +22,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.IOException
@@ -40,6 +41,8 @@ data class VodDetailUiState(
     val failed: Boolean = false,
     /** The title is on My list. */
     val onMyList: Boolean = false,
+    /** Neither browsed lately nor on My list, so there is nothing to show. */
+    val notFound: Boolean = false,
 ) {
     val selectedSeason: Season? get() = seasons.firstOrNull { it.id == selectedSeasonId }
 
@@ -79,6 +82,11 @@ class VodDetailViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
+            if (_state.value.item == null) {
+                // Opened from Home without having been browsed: My list has the details.
+                val listed = watchlist.items(profileId).first().firstOrNull { it.id == itemId }
+                _state.update { it.copy(item = listed, notFound = listed == null) }
+            }
             val profile = repository.get(profileId) ?: return@launch
             _imageLoader.value = images.loader(profile)
             source = sources.forProfile(profile)

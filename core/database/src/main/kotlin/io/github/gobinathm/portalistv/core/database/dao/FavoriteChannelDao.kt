@@ -16,9 +16,6 @@ interface FavoriteChannelDao {
     @Query("SELECT * FROM favorite_channels WHERE $OWNED ORDER BY added_at, channel_id")
     suspend fun getAll(viewerId: Long, profileId: Long): List<FavoriteChannelEntity>
 
-    @Query("UPDATE favorite_channels SET on_home = :onHome WHERE $OWNED AND channel_id = :channelId")
-    suspend fun setOnHome(viewerId: Long, profileId: Long, channelId: String, onHome: Boolean)
-
     /** Keeps the original position when a favorite is added again. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(favorite: FavoriteChannelEntity)

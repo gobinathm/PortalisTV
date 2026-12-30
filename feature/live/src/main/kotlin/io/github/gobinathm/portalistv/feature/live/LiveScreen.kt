@@ -100,7 +100,6 @@ fun LiveScreen(
         FavoriteMenu(
             channel = channel,
             isFavorite = channel.id in state.favoriteIds,
-            onHome = channel.id in state.homeIds,
             onAction = { action ->
                 viewModel.onFavoriteAction(channel, action)
                 favoriteMenu = null

@@ -1,24 +1,34 @@
 package io.github.gobinathm.portalistv.feature.profiles.viewers
 
+import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -29,7 +39,6 @@ import androidx.tv.material3.Border
 import androidx.tv.material3.Button
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
-import androidx.tv.material3.Glow
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
@@ -38,7 +47,6 @@ import io.github.gobinathm.portalistv.core.designsystem.component.PinDialog
 import io.github.gobinathm.portalistv.core.designsystem.component.backdrop
 import io.github.gobinathm.portalistv.core.designsystem.component.pausedMessage
 import io.github.gobinathm.portalistv.core.designsystem.component.tapToClick
-import io.github.gobinathm.portalistv.core.designsystem.component.usingTouch
 import io.github.gobinathm.portalistv.core.designsystem.theme.Focus
 import io.github.gobinathm.portalistv.core.designsystem.theme.PortalisTheme
 import io.github.gobinathm.portalistv.core.designsystem.theme.Radius
@@ -49,8 +57,8 @@ import io.github.gobinathm.portalistv.feature.profiles.R
 import io.github.gobinathm.portalistv.feature.profiles.backup.BackupActions
 import io.github.gobinathm.portalistv.core.designsystem.R as DesignR
 
-private val TileSize = 168.dp
-private val PictureSize = 80.dp
+private val TileSize = 112.dp
+private val OutlineWidth = 3.dp
 
 /** Where "Who's watching?" can lead. */
 class ViewersActions(
@@ -147,48 +155,54 @@ private fun Welcome(actions: ViewersActions) {
     LaunchedEffect(Unit) { focus.requestFocus() }
 }
 
+/** Pictures and names only; "Edit profiles" makes OK edit instead of open, as holding OK always does. */
 @Composable
 private fun ViewerPicker(viewers: List<Viewer>, actions: ViewersActions, onOpen: (Viewer) -> Unit) {
     val firstTile = remember { FocusRequester() }
-    val hint = when {
-        viewers.isEmpty() -> R.string.viewers_empty
-        usingTouch() -> R.string.viewers_hint_touch
-        else -> R.string.viewers_hint
-    }
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.l)) {
-        Text(stringResource(R.string.profiles_title), style = MaterialTheme.typography.displayMedium)
-        Hint(stringResource(hint))
+    var editing by remember { mutableStateOf(false) }
+    val title = if (editing) R.string.viewers_edit_title else R.string.profiles_title
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+        Text(stringResource(title), style = MaterialTheme.typography.headlineLarge)
+        if (viewers.isEmpty()) Hint(stringResource(R.string.viewers_empty))
         LazyRow(
-            contentPadding = PaddingValues(Spacing.l),
+            contentPadding = PaddingValues(Spacing.m),
             horizontalArrangement = Arrangement.spacedBy(Spacing.l),
         ) {
             items(viewers, key = { it.id }) { viewer ->
+                val edit = { actions.onEditViewer(viewer.id) }
                 Tile(
-                    title = viewer.name,
-                    subtitle = if (viewer.kids) stringResource(R.string.viewers_kids) else null,
-                    onClick = { onOpen(viewer) },
-                    onLongClick = { actions.onEditViewer(viewer.id) },
+                    name = viewer.name,
+                    description = if (viewer.kids) viewer.name + ", " + stringResource(R.string.viewers_kids) else null,
+                    onClick = { if (editing) edit() else onOpen(viewer) },
+                    onLongClick = edit,
                     modifier = if (viewer == viewers.first()) Modifier.focusRequester(firstTile) else Modifier,
-                ) { ViewerPicture(viewer.avatar, PictureSize) }
+                ) { ViewerPicture(viewer.avatar, TileSize) }
             }
             item(key = "add") {
                 Tile(
-                    title = stringResource(R.string.profiles_add),
-                    subtitle = null,
+                    name = stringResource(R.string.profiles_add),
                     onClick = { actions.onEditViewer(0) },
                     modifier = if (viewers.isEmpty()) Modifier.focusRequester(firstTile) else Modifier,
                 ) {
-                    Box(Modifier.size(PictureSize), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(TileSize), contentAlignment = Alignment.Center) {
                         Text("+", style = MaterialTheme.typography.displayMedium)
                     }
                 }
             }
         }
-        OutlinedButton(onClick = actions.onSettings, modifier = Modifier.tapToClick(actions.onSettings)) {
-            Text(stringResource(R.string.profiles_settings))
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+            if (viewers.isNotEmpty()) {
+                PickerButton(if (editing) R.string.viewers_edit_done else R.string.viewers_edit) { editing = !editing }
+            }
+            PickerButton(R.string.profiles_settings, actions.onSettings)
         }
     }
     LaunchedEffect(viewers.isEmpty()) { firstTile.requestFocus() }
+}
+
+@Composable
+private fun PickerButton(@StringRes label: Int, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, modifier = Modifier.tapToClick(onClick)) { Text(stringResource(label)) }
 }
 
 @Composable
@@ -199,42 +213,44 @@ private fun Hint(text: String) = Text(
     textAlign = TextAlign.Center,
 )
 
+/** A square picture with the name under it. [description] is read out instead of [name] when given. */
 @Composable
 private fun Tile(
-    title: String,
-    subtitle: String?,
+    name: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    description: String? = null,
     onLongClick: (() -> Unit)? = null,
     picture: @Composable () -> Unit,
 ) {
-    Card(
-        onClick = onClick,
-        onLongClick = onLongClick,
-        modifier = modifier.size(TileSize).tapToClick(onClick, onLongClick),
-        shape = CardDefaults.shape(RoundedCornerShape(Radius.card)),
-        scale = CardDefaults.scale(focusedScale = Focus.CARD_SCALE),
-        border = CardDefaults.border(focusedBorder = Border.None),
-        glow = CardDefaults.glow(
-            focusedGlow = Glow(elevationColor = MaterialTheme.colorScheme.primary, elevation = 16.dp),
-        ),
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(Radius.card)
+    val outline = Border(BorderStroke(OutlineWidth, MaterialTheme.colorScheme.onSurface), shape = shape)
+    Column(
+        modifier = Modifier.width(TileSize),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Spacing.s),
     ) {
-        Column(
-            Modifier.fillMaxSize().padding(Spacing.s),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(Spacing.xs, Alignment.CenterVertically),
-        ) {
-            picture()
-            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            subtitle?.let {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-            }
-        }
+        Card(
+            onClick = onClick,
+            onLongClick = onLongClick,
+            modifier = modifier
+                .size(TileSize)
+                .onFocusChanged { focused = it.isFocused }
+                .semantics { contentDescription = description ?: name }
+                .tapToClick(onClick, onLongClick),
+            shape = CardDefaults.shape(shape),
+            scale = CardDefaults.scale(focusedScale = Focus.CARD_SCALE),
+            border = CardDefaults.border(focusedBorder = outline),
+        ) { picture() }
+        Text(
+            name,
+            modifier = Modifier.clearAndSetSemantics {},
+            style = MaterialTheme.typography.bodyLarge,
+            color = with(MaterialTheme.colorScheme) { if (focused) onSurface else onSurfaceVariant },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

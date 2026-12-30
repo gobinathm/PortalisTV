@@ -20,12 +20,11 @@ import io.github.gobinathm.portalistv.core.datastore.SettingsRepository
 import io.github.gobinathm.portalistv.core.designsystem.component.FavoriteAction
 import io.github.gobinathm.portalistv.core.model.ALL_CATEGORIES
 import io.github.gobinathm.portalistv.core.model.ContentSource
-import io.github.gobinathm.portalistv.core.model.FAVORITES_CATEGORY
 import io.github.gobinathm.portalistv.core.model.LiveCategory
 import io.github.gobinathm.portalistv.core.model.LiveChannel
-import io.github.gobinathm.portalistv.core.model.MY_LIST_CATEGORY
 import io.github.gobinathm.portalistv.core.model.SourceException
 import io.github.gobinathm.portalistv.core.model.VodCategory
+import io.github.gobinathm.portalistv.core.model.VodItem
 import io.github.gobinathm.portalistv.core.model.WatchProgress
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -55,23 +54,18 @@ data class HomeUiState(
     val connecting: Boolean = true,
     /** Live TV categories, starting with all channels (id [ALL_CATEGORIES]). */
     val categories: List<LiveCategory> = emptyList(),
-    /** Every favorite channel, shown as a category after all channels. */
+    /** The channels on My list. */
     val favorites: List<LiveChannel> = emptyList(),
-    /** The favorites chosen for the Favorites row. */
-    val homeFavorites: List<LiveChannel> = emptyList(),
+    /** The movies and series on My list, most recently added first. */
+    val savedTitles: List<VodItem> = emptyList(),
     /** Live channels watched lately, most recent first. */
     val recentChannels: List<LiveChannel> = emptyList(),
     /** The first channels of the category last focused, shown under the categories. */
     val preview: CategoryPreview? = null,
     /** Movies and episodes started and not finished, most recent first. */
     val continueWatching: List<WatchProgress> = emptyList(),
-    /**
-     * On-demand categories, starting with My list ([MY_LIST_CATEGORY]) and everything (id [ALL_CATEGORIES]);
-     * empty without on-demand.
-     */
+    /** On-demand categories, starting with everything (id [ALL_CATEGORIES]); empty without on-demand. */
     val vodCategories: List<VodCategory> = emptyList(),
-    /** How many titles are on My list. */
-    val myListCount: Int = 0,
     /** The rows to show, in order, as chosen in Settings. */
     val rows: List<HomeRow> = HomeRow.entries,
     val error: ConnectionError? = null,
@@ -117,17 +111,7 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             val showAdult = settings.settings.first().showAdultContent
             favorites.channels(profileId).collect { list ->
-                val shown = list.filter { channel -> showAdult || !channel.adult }
-                _state.update { state ->
-                    val preview = state.preview?.takeIf { it.category.id == FAVORITES_CATEGORY }?.copy(channels = shown)
-                    state.copy(favorites = shown, preview = preview ?: state.preview)
-                }
-            }
-        }
-        viewModelScope.launch {
-            val showAdult = settings.settings.first().showAdultContent
-            favorites.homeChannels(profileId).collect { list ->
-                _state.update { it.copy(homeFavorites = list.filter { channel -> showAdult || !channel.adult }) }
+                _state.update { it.copy(favorites = list.filter { channel -> showAdult || !channel.adult }) }
             }
         }
         viewModelScope.launch {
@@ -139,7 +123,7 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             val showAdult = settings.settings.first().showAdultContent
             watchlist.items(profileId).collect { list ->
-                _state.update { it.copy(myListCount = list.count { item -> showAdult || !item.adult }) }
+                _state.update { it.copy(savedTitles = list.filter { item -> showAdult || !item.adult }) }
             }
         }
         viewModelScope.launch {
@@ -200,23 +184,14 @@ class HomeViewModel @Inject constructor(
         }
         if (categories.isEmpty()) return
         val all = categories.firstOrNull { it.id == ALL_CATEGORIES } ?: VodCategory(ALL_CATEGORIES, "", false)
-        val myList = VodCategory(MY_LIST_CATEGORY, "", adult = false)
         val portal = categories.filter { c -> c.id != ALL_CATEGORIES }
-        _state.update { it.copy(vodCategories = listOf(myList, all) + portal) }
+        _state.update { it.copy(vodCategories = listOf(all) + portal) }
     }
 
     /** Shows the first page of [category]'s channels under the categories. */
     fun previewCategory(category: LiveCategory) {
         if (_state.value.preview?.category?.id == category.id) return
         previewJob?.cancel()
-        if (category.id == FAVORITES_CATEGORY) {
-            _state.update { it.copy(preview = CategoryPreview(category, it.favorites)) }
-        } else {
-            previewPortalCategory(category)
-        }
-    }
-
-    private fun previewPortalCategory(category: LiveCategory) {
         val contentSource = source ?: return
         previewJob = viewModelScope.launch {
             try {
@@ -236,11 +211,13 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             when (action) {
                 FavoriteAction.ADD -> favorites.add(profileId, channel)
-                FavoriteAction.SHOW_ON_HOME -> favorites.setOnHome(profileId, channel.id, onHome = true)
-                FavoriteAction.HIDE_FROM_HOME -> favorites.setOnHome(profileId, channel.id, onHome = false)
                 FavoriteAction.REMOVE -> favorites.remove(profileId, channel.id)
             }
         }
+    }
+
+    fun removeFromMyList(title: VodItem) {
+        viewModelScope.launch { watchlist.remove(profileId, title.id) }
     }
 
     /** Takes a movie or series off Continue Watching; its saved position goes too. */

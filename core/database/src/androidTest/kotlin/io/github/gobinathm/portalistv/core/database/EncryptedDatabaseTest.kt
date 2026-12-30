@@ -103,13 +103,9 @@ class EncryptedDatabaseTest {
             val favorites = db.favoriteChannelDao()
             favorites.insert(channel("1").toFavoriteEntity(viewer, profileId, addedAtMillis = 10))
             favorites.insert(channel("2").toFavoriteEntity(viewer, profileId, addedAtMillis = 20))
-            assertThat(favorites.getAll(viewer, profileId).map { it.onHome }).containsExactly(false, false)
-
-            favorites.setOnHome(viewer, profileId, "2", onHome = true)
-            assertThat(favorites.getAll(viewer, profileId).filter { it.onHome }.map { it.channelId }).containsExactly("2")
-            // Adding a favorite again leaves its Home choice alone.
+            // Adding a favorite again leaves its place alone.
             favorites.insert(channel("2").toFavoriteEntity(viewer, profileId, addedAtMillis = 30))
-            assertThat(favorites.getAll(viewer, profileId).single { it.channelId == "2" }.onHome).isTrue()
+            assertThat(favorites.getAll(viewer, profileId).single { it.channelId == "2" }.addedAtMillis).isEqualTo(20)
         }
     }
 
@@ -131,10 +127,12 @@ class EncryptedDatabaseTest {
             )
             dao.upsert(episode.toEntity(viewer, profileId))
             dao.upsert(episode.copy(positionMs = 90_000, updatedAtMillis = 20).toEntity(viewer, profileId))
-            dao.upsert(episode.copy(playback = VodPlayback("501"), title = "Movie", updatedAtMillis = 15).toEntity(viewer, profileId))
+            val movie = episode.copy(playback = VodPlayback("501"), title = "Movie", updatedAtMillis = 15)
+            dao.upsert(movie.toEntity(viewer, profileId))
 
             assertThat(dao.get(viewer, profileId, "502", "701")?.toModel()?.positionMs).isEqualTo(90_000)
-            assertThat(dao.observe(viewer, profileId).first().map { it.title }).containsExactly("Test Series", "Movie").inOrder()
+            val titles = dao.observe(viewer, profileId).first().map { it.title }
+            assertThat(titles).containsExactly("Test Series", "Movie").inOrder()
             assertThat(dao.get(viewer, profileId, "501", "")?.toModel()?.playback).isEqualTo(VodPlayback("501"))
 
             dao.deleteItem(viewer, profileId, "502")

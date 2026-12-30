@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -36,6 +37,7 @@ import io.github.gobinathm.portalistv.core.designsystem.component.TextInputDialo
 import io.github.gobinathm.portalistv.core.designsystem.component.ValueRow
 import io.github.gobinathm.portalistv.core.designsystem.component.backdrop
 import io.github.gobinathm.portalistv.core.designsystem.component.tapToClick
+import io.github.gobinathm.portalistv.core.designsystem.theme.Radius
 import io.github.gobinathm.portalistv.core.designsystem.theme.Spacing
 import io.github.gobinathm.portalistv.core.model.Viewer
 import io.github.gobinathm.portalistv.core.model.ViewerAvatar
@@ -56,6 +58,7 @@ fun ViewerEditorScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<ViewerDialog?>(null) }
+    val save = remember { FocusRequester() }
     LaunchedEffect(state.finished) { if (state.finished) onDone() }
     val draft = state.draft ?: return
 
@@ -66,8 +69,14 @@ fun ViewerEditorScreen(
     ) {
         item {
             Column(Modifier.width(FormWidth), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                Header(draft, state.canDelete, onSave = viewModel::save, onDelete = { dialog = ViewerDialog.DELETE })
-                NameRow(draft, state.nameMissing, onClick = { dialog = ViewerDialog.NAME })
+                Header(draft, state.canDelete, save, viewModel::save, onDelete = { dialog = ViewerDialog.DELETE })
+                NameRow(
+                    draft,
+                    state.nameMissing,
+                    onClick = { dialog = ViewerDialog.NAME },
+                    // Up goes to Save, never to Delete beside it.
+                    modifier = Modifier.focusProperties { up = save },
+                )
                 PictureRow(draft.avatar, onPick = { avatar -> viewModel.update { it.copy(avatar = avatar) } })
                 SwitchRow(
                     label = stringResource(R.string.viewer_kids),
@@ -108,13 +117,21 @@ private fun kidsHint(state: ViewerEditorUiState): String {
 }
 
 @Composable
-private fun Header(draft: Viewer, canDelete: Boolean, onSave: () -> Unit, onDelete: () -> Unit) {
+private fun Header(
+    draft: Viewer,
+    canDelete: Boolean,
+    saveFocus: FocusRequester,
+    onSave: () -> Unit,
+    onDelete: () -> Unit,
+) {
     Text(
         stringResource(if (draft.id == 0L) R.string.viewer_title_new else R.string.viewer_title_edit),
         style = MaterialTheme.typography.displayMedium,
     )
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-        Button(onClick = onSave, modifier = Modifier.tapToClick(onSave)) { Text(stringResource(R.string.editor_save)) }
+        Button(onClick = onSave, modifier = Modifier.focusRequester(saveFocus).tapToClick(onSave)) {
+            Text(stringResource(R.string.editor_save))
+        }
         if (canDelete) {
             OutlinedButton(onClick = onDelete, modifier = Modifier.tapToClick(onDelete)) {
                 Text(stringResource(R.string.editor_delete))
@@ -124,14 +141,14 @@ private fun Header(draft: Viewer, canDelete: Boolean, onSave: () -> Unit, onDele
 }
 
 @Composable
-private fun NameRow(draft: Viewer, missing: Boolean, onClick: () -> Unit) {
+private fun NameRow(draft: Viewer, missing: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val focus = remember { FocusRequester() }
     ValueRow(
         label = stringResource(R.string.field_name),
         value = draft.name.ifEmpty { stringResource(R.string.editor_not_set) },
         error = if (missing) stringResource(R.string.error_name_required) else null,
         onClick = onClick,
-        modifier = Modifier.focusRequester(focus),
+        modifier = modifier.focusRequester(focus),
     )
     LaunchedEffect(Unit) { focus.requestFocus() }
 }
@@ -148,7 +165,7 @@ private fun PictureRow(selected: ViewerAvatar, onPick: (ViewerAvatar) -> Unit) {
             Surface(
                 onClick = pick,
                 modifier = Modifier.tapToClick(pick),
-                shape = ClickableSurfaceDefaults.shape(CircleShape),
+                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(Radius.card + Spacing.xs)),
                 colors = ClickableSurfaceDefaults.colors(
                     containerColor = with(MaterialTheme.colorScheme) { if (avatar == selected) primary else surface },
                     focusedContainerColor = MaterialTheme.colorScheme.onSurface,

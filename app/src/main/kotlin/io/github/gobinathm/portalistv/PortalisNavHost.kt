@@ -163,6 +163,7 @@ fun PortalisNavHost() {
                         navController.navigate(PlayerRoute(profileId, categoryId, page = 1, channelId = channel.id))
                     },
                     onResume = { progress -> navController.navigate(progress.toRoute(profileId)) },
+                    onOpenTitle = { title -> navController.navigate(VodDetailRoute(profileId, title.id)) },
                     onOpenVodCategory = { category -> navController.openVodCategory(profileId, category.id) },
                     onOpenVodGroup = { key -> navController.navigate(VodRoute(profileId, groupKey = key)) },
                     onSwitchProfile = { navController.popBackStack() },

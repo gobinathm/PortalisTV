@@ -46,8 +46,6 @@ data class LiveUiState(
     /** The last portal request failed; [LiveViewModel.retry] repeats it. */
     val failed: Boolean = false,
     val favoriteIds: Set<String> = emptySet(),
-    /** Favorites shown in Home's Favorites row. */
-    val homeIds: Set<String> = emptySet(),
     /** Guide entries per channel id, for the channels that have been on screen. */
     val guide: Map<String, List<Programme>> = emptyMap(),
     /** The clock the guide is shown against; ticks while the screen is open. */
@@ -105,9 +103,6 @@ class LiveViewModel @Inject constructor(
                 _state.update { it.copy(favoriteIds = list.mapTo(HashSet()) { channel -> channel.id }) }
                 if (_state.value.selectedCategoryId == FAVORITES_CATEGORY) showFavorites()
             }
-        }
-        viewModelScope.launch {
-            favorites.homeIds(profileId).collect { ids -> _state.update { it.copy(homeIds = ids) } }
         }
         viewModelScope.launch {
             while (isActive) {
@@ -179,8 +174,6 @@ class LiveViewModel @Inject constructor(
         viewModelScope.launch {
             when (action) {
                 FavoriteAction.ADD -> favorites.add(profileId, channel)
-                FavoriteAction.SHOW_ON_HOME -> favorites.setOnHome(profileId, channel.id, onHome = true)
-                FavoriteAction.HIDE_FROM_HOME -> favorites.setOnHome(profileId, channel.id, onHome = false)
                 FavoriteAction.REMOVE -> favorites.remove(profileId, channel.id)
             }
         }

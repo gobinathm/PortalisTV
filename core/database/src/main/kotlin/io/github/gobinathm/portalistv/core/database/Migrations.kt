@@ -9,12 +9,14 @@ object Migrations {
     val ALL: Array<Migration> = arrayOf(AddViewers)
 }
 
+private const val WITHOUT_VIEWERS = 7
+
 /**
  * Version 8: history, My list and favorites belong to a viewer. Whatever was there goes to a first
  * viewer, created only if a portal was set up. The tables are rebuilt, because SQLite can't change
  * a primary key in place.
  */
-internal object AddViewers : Migration(7, 8) {
+internal object AddViewers : Migration(WITHOUT_VIEWERS, WITHOUT_VIEWERS + 1) {
     private const val FIRST_VIEWER_NAME = "Me"
 
     override fun migrate(db: SupportSQLiteDatabase) {

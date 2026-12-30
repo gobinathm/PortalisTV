@@ -64,10 +64,12 @@ fun VodDetailScreen(
     val item = state.item
     Box(modifier.fillMaxSize().backdrop(MaterialTheme.colorScheme)) {
         if (item == null) {
-            Text(
-                stringResource(R.string.vod_not_found),
-                modifier = Modifier.align(Alignment.Center).padding(Spacing.screenHorizontal),
-            )
+            if (state.notFound) {
+                Text(
+                    stringResource(R.string.vod_not_found),
+                    modifier = Modifier.align(Alignment.Center).padding(Spacing.screenHorizontal),
+                )
+            }
         } else {
             val play = { request: VodPlayRequest ->
                 viewModel.onPlay()

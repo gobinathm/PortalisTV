@@ -17,28 +17,19 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** The favorite live channels of whoever is watching ([ViewerSession]), in the order they were added. */
+/** The live channels on My list for whoever is watching ([ViewerSession]), in the order they were added. */
 interface FavoritesRepository {
     fun channels(profileId: Long): Flow<List<LiveChannel>>
 
     suspend fun getChannels(profileId: Long): List<LiveChannel>
 
-    /** The favorites chosen for Home's Favorites row. */
-    fun homeChannels(profileId: Long): Flow<List<LiveChannel>>
-
-    /** Ids of the favorites on Home. */
-    fun homeIds(profileId: Long): Flow<Set<String>>
-
     /** Adds [channel], or removes it if it is already a favorite. @return whether it is now a favorite. */
     suspend fun toggle(profileId: Long, channel: LiveChannel): Boolean
 
-    /** Adds [channel] if it isn't a favorite yet; it starts off Home. */
+    /** Adds [channel] if it isn't a favorite yet. */
     suspend fun add(profileId: Long, channel: LiveChannel)
 
     suspend fun remove(profileId: Long, channelId: String)
-
-    /** Shows a favorite in Home's Favorites row, or hides it there. */
-    suspend fun setOnHome(profileId: Long, channelId: String, onHome: Boolean)
 }
 
 @Singleton
@@ -63,12 +54,6 @@ class LocalFavoritesRepository @Inject constructor(
 
     override suspend fun getChannels(profileId: Long): List<LiveChannel> = channels(profileId).first()
 
-    override fun homeChannels(profileId: Long): Flow<List<LiveChannel>> =
-        rows(profileId).map { list -> list.filter { it.onHome }.map { it.toModel() } }
-
-    override fun homeIds(profileId: Long): Flow<Set<String>> =
-        rows(profileId).map { list -> list.filter { it.onHome }.mapTo(HashSet()) { it.channelId } }
-
     override suspend fun add(profileId: Long, channel: LiveChannel) = withContext(io) {
         val viewerId = session.current()?.id ?: return@withContext
         dao.insert(channel.toFavoriteEntity(viewerId, profileId, clock.nowMillis()))
@@ -77,11 +62,6 @@ class LocalFavoritesRepository @Inject constructor(
     override suspend fun remove(profileId: Long, channelId: String) = withContext(io) {
         val viewerId = session.current()?.id ?: return@withContext
         dao.delete(viewerId, profileId, channelId)
-    }
-
-    override suspend fun setOnHome(profileId: Long, channelId: String, onHome: Boolean) = withContext(io) {
-        val viewerId = session.current()?.id ?: return@withContext
-        dao.setOnHome(viewerId, profileId, channelId, onHome)
     }
 
     override suspend fun toggle(profileId: Long, channel: LiveChannel): Boolean {

@@ -2,9 +2,10 @@
 <resources>
     <!-- Profile picker -->
     <string name="profiles_title">Who\'s watching?</string>
-    <string name="viewers_hint">Press OK to start watching. Hold OK to edit a profile.</string>
-    <string name="viewers_hint_touch">Tap to start watching. Touch and hold to edit a profile.</string>
-    <string name="viewers_empty">Add yourself to get started. Everyone gets their own history, My list and favorites.</string>
+    <string name="viewers_edit">Edit profiles</string>
+    <string name="viewers_edit_done">Done</string>
+    <string name="viewers_edit_title">Choose a profile to edit</string>
+    <string name="viewers_empty">Add yourself to get started. Everyone gets their own history and My list.</string>
     <string name="viewers_kids">Kids</string>
     <string name="viewers_leave_kids">Leaving a Kids profile needs the parental PIN.</string>
     <string name="profiles_add">Add profile</string>
@@ -25,7 +26,7 @@
     <string name="viewer_kids_hint">Hides adult categories, channels and titles. Leaving this profile asks for the parental PIN.</string>
     <string name="viewer_kids_hint_no_pin">Hides adult categories, channels and titles. Set a parental PIN in Settings, or anyone can switch to another profile.</string>
     <!-- %1$s is a person's name. -->
-    <string name="viewer_delete_confirm">Delete %1$s\'s profile, with its history, My list and favorites? This can\'t be undone.</string>
+    <string name="viewer_delete_confirm">Delete %1$s\'s profile, with its history and My list? This can\'t be undone.</string>
 
     <!-- Settings > Portal -->
     <string name="portals_title">Portal</string>
@@ -62,7 +63,7 @@
     <string name="editor_title_edit">Edit portal</string>
     <string name="editor_save">Save</string>
     <string name="editor_delete">Delete</string>
-    <string name="editor_delete_confirm">Delete this portal, with everyone\'s history, My list and favorites on it? This can\'t be undone.</string>
+    <string name="editor_delete_confirm">Delete this portal, with everyone\'s history and My list on it? This can\'t be undone.</string>
     <string name="editor_cancel">Cancel</string>
     <string name="editor_ok">OK</string>
     <string name="editor_fix_errors">Fix the highlighted fields to save.</string>

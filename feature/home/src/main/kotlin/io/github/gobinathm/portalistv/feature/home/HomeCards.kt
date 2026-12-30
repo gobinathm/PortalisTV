@@ -44,12 +44,13 @@ internal fun ChannelCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier,
+    size: DpSize = CardSize,
 ) {
     if (channel.logoUrl == null || imageLoader == null) {
-        ChannelTitleCard(channel, onClick, onLongClick, modifier)
+        ChannelTitleCard(channel, onClick, onLongClick, modifier, size)
         return
     }
-    HomeCard(onClick, modifier, onLongClick) {
+    HomeCard(onClick, modifier, onLongClick, size) {
         CenteredContent {
             ChannelLogo(channel.name, channel.logoUrl, imageLoader, size = LogoSize)
             Text(
@@ -64,8 +65,14 @@ internal fun ChannelCard(
 
 /** A channel without a logo: its name, large, on its own colour, with the number in a badge. */
 @Composable
-private fun ChannelTitleCard(channel: LiveChannel, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier) {
-    HomeCard(onClick, modifier, onLongClick) {
+private fun ChannelTitleCard(
+    channel: LiveChannel,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier,
+    size: DpSize,
+) {
+    HomeCard(onClick, modifier, onLongClick, size) {
         Box(Modifier.fillMaxSize().artwork(channel.name).padding(Spacing.m)) {
             channel.number?.let { number ->
                 Text(
@@ -106,12 +113,13 @@ internal fun HomeCard(
     onClick: () -> Unit,
     modifier: Modifier,
     onLongClick: (() -> Unit)? = null,
+    size: DpSize = CardSize,
     content: @Composable () -> Unit,
 ) {
     Card(
         onClick = onClick,
         onLongClick = onLongClick,
-        modifier = modifier.size(CardSize).tapToClick(onClick, onLongClick),
+        modifier = modifier.size(size).tapToClick(onClick, onLongClick),
         shape = CardDefaults.shape(RoundedCornerShape(Radius.card)),
         scale = CardDefaults.scale(focusedScale = Focus.CARD_SCALE),
         border = CardDefaults.border(focusedBorder = Border.None),

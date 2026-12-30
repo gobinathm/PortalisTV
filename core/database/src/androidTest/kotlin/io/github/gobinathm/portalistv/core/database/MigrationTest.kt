@@ -57,7 +57,8 @@ class MigrationTest {
         helper.runMigrationsAndValidate(DB_NAME, BEFORE_VIEWERS + 1, true, AddViewers).use { db ->
             assertThat(db.single("SELECT COUNT(*) || name FROM viewers")).isEqualTo("1Me")
             val mine = "WHERE viewer_id = (SELECT id FROM viewers) AND profile_id = 1"
-            assertThat(db.single("SELECT name || on_home || added_at FROM favorite_channels $mine")).isEqualTo("News110")
+            val favorite = db.single("SELECT name || on_home || added_at FROM favorite_channels $mine")
+            assertThat(favorite).isEqualTo("News110")
             assertThat(db.single("SELECT name || watched_at FROM recent_channels $mine")).isEqualTo("News20")
             assertThat(db.single("SELECT title || position_ms FROM watch_progress $mine")).isEqualTo("Film60")
             assertThat(db.single("SELECT title || duration_minutes FROM watchlist $mine")).isEqualTo("Film90")

@@ -63,8 +63,9 @@ class ProfileBackupTest {
     @Test
     fun `reads backups made before viewers existed`() = runTest {
         val old = """{"version":1,"exportedAtMillis":0,"profiles":[]}""".encodeToByteArray()
+        val file = ByteArrayInputStream(cipher.encrypt(old, password))
         val viewers = InMemoryViewerRepository()
-        backup(InMemoryProfileRepository(), viewers).import(ByteArrayInputStream(cipher.encrypt(old, password)), password)
+        backup(InMemoryProfileRepository(), viewers).import(file, password)
         assertThat(viewers.all()).isEmpty()
     }
 

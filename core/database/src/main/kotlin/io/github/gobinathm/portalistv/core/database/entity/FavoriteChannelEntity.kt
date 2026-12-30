@@ -8,8 +8,8 @@ import io.github.gobinathm.portalistv.core.model.LiveChannel
 
 /**
  * A live channel the user marked as a favorite, per viewer and portal. The whole channel is kept so the
- * favorites list opens and zaps without asking the portal for every category. [onHome] puts it in
- * Home's Favorites row; new favorites start without it.
+ * favorites list opens and zaps without asking the portal for every category. [onHome] is no
+ * longer used: every favorite is on Home.
  */
 @Entity(
     tableName = "favorite_channels",
