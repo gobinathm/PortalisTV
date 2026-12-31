@@ -24,6 +24,9 @@ dependencies {
     compileOnly(libs.ksp.gradle.plugin)
     compileOnly(libs.hilt.gradle.plugin)
     compileOnly(libs.detekt.gradle.plugin)
+    constraints {
+        libs.bundles.patched.get().forEach { compileOnly(it) }
+    }
 }
 
 gradlePlugin {
