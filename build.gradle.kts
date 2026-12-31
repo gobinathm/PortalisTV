@@ -1,3 +1,12 @@
+// The plugins bring older libraries along; these versions replace them.
+buildscript {
+    dependencies {
+        constraints {
+            libs.bundles.patched.get().forEach { classpath(it) }
+        }
+    }
+}
+
 // Plugins are declared here once, unapplied, so every module resolves them from the same classloader.
 plugins {
     alias(libs.plugins.android.application) apply false

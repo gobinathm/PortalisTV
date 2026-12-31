@@ -2,6 +2,7 @@ import com.android.build.api.dsl.TestExtension
 import io.github.gobinathm.portalistv.buildlogic.Sdk
 import io.github.gobinathm.portalistv.buildlogic.configureDetekt
 import io.github.gobinathm.portalistv.buildlogic.configureKotlinAndroid
+import io.github.gobinathm.portalistv.buildlogic.configurePatchedDependencies
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.configure
@@ -15,5 +16,6 @@ class AndroidTestConventionPlugin : Plugin<Project> {
             defaultConfig.targetSdk = Sdk.TARGET
         }
         configureDetekt()
+        configurePatchedDependencies()
     }
 }

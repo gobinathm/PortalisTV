@@ -1,6 +1,7 @@
 import com.android.build.api.dsl.LibraryExtension
 import io.github.gobinathm.portalistv.buildlogic.configureDetekt
 import io.github.gobinathm.portalistv.buildlogic.configureKotlinAndroid
+import io.github.gobinathm.portalistv.buildlogic.configurePatchedDependencies
 import io.github.gobinathm.portalistv.buildlogic.libs
 import io.github.gobinathm.portalistv.buildlogic.library
 import org.gradle.api.Plugin
@@ -16,6 +17,7 @@ class AndroidLibraryConventionPlugin : Plugin<Project> {
             defaultConfig.consumerProguardFiles("consumer-rules.pro")
         }
         configureDetekt()
+        configurePatchedDependencies()
         dependencies {
             add("testImplementation", libs.library("junit"))
             add("testImplementation", libs.library("truth"))

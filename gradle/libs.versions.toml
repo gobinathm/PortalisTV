@@ -26,6 +26,7 @@ benchmark = "1.5.0"
 uiautomator = "2.4.0"
 profileinstaller = "1.4.1"
 junit = "4.13.2"
+bouncycastle = "1.87"
 truth = "1.4.5"
 
 [libraries]
@@ -74,6 +75,31 @@ compose-gradle-plugin = { module = "org.jetbrains.kotlin:compose-compiler-gradle
 ksp-gradle-plugin = { module = "com.google.devtools.ksp:com.google.devtools.ksp.gradle.plugin", version.ref = "ksp" }
 hilt-gradle-plugin = { module = "com.google.dagger:hilt-android-gradle-plugin", version.ref = "hilt" }
 detekt-gradle-plugin = { module = "io.gitlab.arturbosch.detekt:detekt-gradle-plugin", version.ref = "detekt" }
+
+# Newer versions of what the build tools bring along; see the bundle "patched". None of these is in the app.
+patched-bcpkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncycastle" }
+patched-bcprov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
+patched-bcutil = { module = "org.bouncycastle:bcutil-jdk18on", version.ref = "bouncycastle" }
+patched-commons-lang3 = { module = "org.apache.commons:commons-lang3", version = "3.20.0" }
+patched-guava = { module = "com.google.guava:guava", version = "33.8.0-jre" }
+patched-httpclient = { module = "org.apache.httpcomponents:httpclient", version = "4.5.14" }
+patched-jdom2 = { module = "org.jdom:jdom2", version = "2.0.6.1" }
+patched-jose4j = { module = "org.bitbucket.b_c:jose4j", version = "0.9.7" }
+patched-wire-runtime = { module = "com.squareup.wire:wire-runtime", version = "6.4.5" }
+
+[bundles]
+# Used in place of the older versions the build tools ask for. Drop an entry once they ask for a newer one.
+patched = [
+    "patched-bcpkix",
+    "patched-bcprov",
+    "patched-bcutil",
+    "patched-commons-lang3",
+    "patched-guava",
+    "patched-httpclient",
+    "patched-jdom2",
+    "patched-jose4j",
+    "patched-wire-runtime",
+]
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

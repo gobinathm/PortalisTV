@@ -1,5 +1,6 @@
 import io.github.gobinathm.portalistv.buildlogic.configureDetekt
 import io.github.gobinathm.portalistv.buildlogic.configureKotlinJvm
+import io.github.gobinathm.portalistv.buildlogic.configurePatchedDependencies
 import io.github.gobinathm.portalistv.buildlogic.libs
 import io.github.gobinathm.portalistv.buildlogic.library
 import io.github.gobinathm.portalistv.buildlogic.pluginId
@@ -15,6 +16,7 @@ class JvmLibraryConventionPlugin : Plugin<Project> {
         pluginManager.apply("com.android.lint")
         configureKotlinJvm()
         configureDetekt()
+        configurePatchedDependencies()
         dependencies {
             add("testImplementation", libs.library("junit"))
             add("testImplementation", libs.library("truth"))
