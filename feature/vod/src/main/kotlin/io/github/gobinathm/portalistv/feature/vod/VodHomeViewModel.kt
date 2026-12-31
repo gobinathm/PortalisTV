@@ -52,6 +52,13 @@ data class VodHomeUiState(
             val index = rows.indexOfFirst { it.source.id == startRowId }
             return if (index < 0) 0 else index + listOf(continueWatching, myList).count { it.isNotEmpty() }
         }
+
+    /** Where the row of [card], as [CardFocus] keeps it, is in the page's list; -1 when it isn't there. */
+    fun indexOfCard(card: String?): Int = buildList {
+        if (continueWatching.isNotEmpty()) add(CONTINUE_ROW)
+        if (myList.isNotEmpty()) add(VodHomeViewModel.MY_LIST_ROW)
+        rows.forEach { add(it.source.id) }
+    }.indexOfFirst { isInRow(card, it) }
 }
 
 /**

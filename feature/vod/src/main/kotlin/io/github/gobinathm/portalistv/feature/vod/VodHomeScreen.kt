@@ -191,9 +191,16 @@ private fun Rows(
         }
         items(state.rows, key = { it.source.id }) { row -> TitlesRow(row, imageLoader, actions, focus) }
     }
+    // The list comes back by row number, but watching or saving a title may have added rows on top.
+    val cardLeft = remember { lastCard }
     LaunchedEffect(Unit) {
         // The rows are laid out first; a card that isn't on screen can't take focus.
         withFrameNanos { }
+        val row = state.indexOfCard(cardLeft)
+        if (row >= 0 && listState.layoutInfo.visibleItemsInfo.none { it.index == row }) {
+            listState.scrollToItem(row)
+            withFrameNanos { }
+        }
         runCatching { focus.requester.requestFocus() }
         withFrameNanos { }
         // The card is gone, e.g. a movie finished and off Continue watching.

@@ -81,9 +81,8 @@ internal class VlcPlayer(
         AndroidView(
             factory = { context ->
                 VLCVideoLayout(context).also {
-                    mediaPlayer.attachViews(it, null, ENABLE_SUBTITLES, USE_TEXTURE_VIEW)
                     videoLayout = it
-                    applyAspect()
+                    attach(it)
                 }
             },
             modifier = modifier,
@@ -94,7 +93,24 @@ internal class VlcPlayer(
         )
     }
 
+    private fun attach(layout: VLCVideoLayout) {
+        mediaPlayer.attachViews(layout, null, ENABLE_SUBTITLES, USE_TEXTURE_VIEW)
+        applyAspect()
+    }
+
+    /**
+     * libVLC lets go of the view when Android takes its surface away, as it does when the app is left,
+     * and doesn't take it back by itself: what plays next would have sound but no picture.
+     */
+    private fun reattachIfLost() {
+        val layout = videoLayout ?: return
+        if (mediaPlayer.vlcVout.areViewsAttached()) return
+        mediaPlayer.detachViews()
+        attach(layout)
+    }
+
     override fun play(media: MediaSource) {
+        reattachIfLost()
         _state.value = PlaybackState(status = Status.OPENING, aspect = _state.value.aspect)
         source = media
         partStartMs = null

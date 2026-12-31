@@ -62,6 +62,20 @@ class SearchViewModel @Inject constructor(
     private var channelsJob: Job? = null
     private var titlesJob: Job? = null
 
+    init {
+        // While the search is being typed. A search joins this, and starting another one doesn't stop it.
+        viewModelScope.launch {
+            try {
+                portal().prepare()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                // The search asks again, and says so if that fails too.
+                Log.w(TAG, e) { "The channel list could not be loaded ahead" }
+            }
+        }
+    }
+
     fun search(text: String) {
         channelsJob?.cancel()
         titlesJob?.cancel()

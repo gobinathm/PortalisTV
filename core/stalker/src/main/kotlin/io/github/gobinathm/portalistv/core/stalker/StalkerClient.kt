@@ -70,9 +70,10 @@ class StalkerClient(
 
     /** Every channel in one response. Large on some portals; prefer [channels] for browsing. */
     suspend fun allChannels(): List<Channel> {
-        val js = call("itv", "get_all_channels")
+        val js = call("itv", "get_all_channels", slim = ::slimChannelList)
         val data = (js as? JsonObject)?.get("data") ?: js
-        return dropSharedLogos(data.objects().mapNotNull { parseChannel(it, endpoint) })
+        val logos = mutableMapOf<String, String?>()
+        return dropSharedLogos(data.objects().mapNotNull { parseChannel(it, endpoint, logos) })
     }
 
     /**
@@ -100,14 +101,20 @@ class StalkerClient(
     /**
      * One API call with the current token; reconnects once if the portal no longer accepts it.
      * Internal so each content area (e.g. on-demand, in Vod.kt) can keep its calls in its own file.
+     * [slim] is as in [StalkerTransport.get].
      */
-    internal suspend fun call(type: String, action: String, vararg params: Pair<String, String>): JsonElement {
+    internal suspend fun call(
+        type: String,
+        action: String,
+        vararg params: Pair<String, String>,
+        slim: (String) -> String = { it },
+    ): JsonElement {
         val query = listOf("type" to type, "action" to action) + params
         val (currentEndpoint, currentToken) = sessionLock.withLock {
             if (endpoint == null) openSession()
             checkNotNull(endpoint) to token
         }
-        when (val reply = transport.get(currentEndpoint, query, currentToken)) {
+        when (val reply = transport.get(currentEndpoint, query, currentToken, slim)) {
             is Reply.Ok -> return reply.js
             Reply.AuthFailed -> Log.i(TAG) { "Session expired during $type/$action; reconnecting" }
         }
@@ -116,7 +123,7 @@ class StalkerClient(
             if (token == currentToken) openSession()
             checkNotNull(endpoint) to token
         }
-        return when (val retry = transport.get(renewedEndpoint, query, renewedToken)) {
+        return when (val retry = transport.get(renewedEndpoint, query, renewedToken, slim)) {
             is Reply.Ok -> retry.js
             Reply.AuthFailed -> throw AuthorizationException()
         }

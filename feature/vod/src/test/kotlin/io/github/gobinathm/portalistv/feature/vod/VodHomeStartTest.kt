@@ -44,4 +44,30 @@ class VodHomeStartTest {
         assertThat(isInRow(null, "cat:1")).isFalse()
         assertThat(isInRow("cat:1/5", null)).isFalse()
     }
+
+    @Test
+    fun `finds the row of a card left earlier, though rows were added above it`() {
+        val before = VodHomeUiState(rows = rows)
+        assertThat(before.indexOfCard("cat:HINDI/3")).isEqualTo(1)
+        val after = before.copy(myList = listOf(vodItem("3")))
+        assertThat(after.indexOfCard("cat:HINDI/3")).isEqualTo(2)
+        assertThat(after.indexOfCard("my-list/3")).isEqualTo(0)
+    }
+
+    @Test
+    fun `finds no row for a card that is gone, or when none was left`() {
+        val state = VodHomeUiState(rows = rows)
+        assertThat(state.indexOfCard("continue/3")).isEqualTo(-1)
+        assertThat(state.indexOfCard("cat:GONE/3")).isEqualTo(-1)
+        assertThat(state.indexOfCard(null)).isEqualTo(-1)
+    }
+
+    @Test
+    fun `focus enters a row at the card left there, if the row still has it`() {
+        val focus = CardFocus(initial = "cat:HINDI/3") {}
+        assertThat(focus.returnsTo("cat:HINDI", listOf("1", "2", "3"))).isTrue()
+        assertThat(focus.returnsTo("cat:HINDI", listOf("1", "2"))).isFalse()
+        assertThat(focus.returnsTo("cat:TAMIL", listOf("3"))).isFalse()
+        assertThat(CardFocus(initial = null) {}.returnsTo("cat:HINDI", listOf("3"))).isFalse()
+    }
 }

@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Button
+import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
@@ -230,7 +231,12 @@ private fun PlayButtons(
         if (seriesButton != null) {
             val (label, request) = seriesButton
             val play = { onPlay(request) }
-            Button(onClick = play, modifier = Modifier.focusRequester(focus).tapToClick(play)) { Text(label) }
+            // The label has the episode's name: shortened if long, and not growing over the next button.
+            Button(
+                onClick = play,
+                scale = ButtonDefaults.scale(focusedScale = 1f),
+                modifier = Modifier.weight(1f, fill = false).focusRequester(focus).tapToClick(play),
+            ) { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         } else if (!item.isSeries) {
             val progress = state.movieProgress?.takeIf { !it.finished && it.positionMs > 0 }
             val play = { onPlay(VodPlayRequest.movie(item)) }

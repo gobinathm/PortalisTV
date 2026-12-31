@@ -44,7 +44,7 @@
     <string name="backup_password_hint">At least 8 characters. You need it to restore the backup, and it can\'t be recovered.</string>
     <string name="backup_password_too_short">Use at least 8 characters.</string>
     <string name="backup_restore_password_hint">The password used when the backup was made.</string>
-    <string name="backup_working">Encrypting or decrypting. This takes a few seconds.</string>
+    <string name="backup_working">Encrypting or decrypting. This can take up to a minute.</string>
     <plurals name="backup_exported">
         <item quantity="one">Backed up %d portal and everyone\'s profiles, without their history.</item>
         <item quantity="other">Backed up %d portals and everyone\'s profiles, without their history.</item>
