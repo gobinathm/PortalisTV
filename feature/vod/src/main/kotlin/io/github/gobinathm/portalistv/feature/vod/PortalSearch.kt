@@ -27,11 +27,18 @@ private val betweenWords = Regex("[^\\p{L}\\p{N}]+")
 internal class PortalSearch(private val source: ContentSource, private val showAdult: Boolean) {
     private var allChannels: List<LiveChannel>? = null
 
+    /** Gets the channel list, which can take a TV box many seconds, before anything is searched. */
+    suspend fun prepare() {
+        channelList()
+    }
+
     /** Some portals have tens of thousands of channels, so going through them stays off the main thread. */
     suspend fun channels(text: String): List<LiveChannel> = withContext(Dispatchers.Default) {
-        val all = allChannels
-            ?: source.allChannels().filter { showAdult || !it.adult }.distinctBy { it.id }.also { allChannels = it }
-        matchChannels(all, text)
+        matchChannels(channelList(), text)
+    }
+
+    private suspend fun channelList(): List<LiveChannel> = allChannels ?: withContext(Dispatchers.Default) {
+        source.allChannels().filter { showAdult || !it.adult }.distinctBy { it.id }.also { allChannels = it }
     }
 
     /** The titles found before any page has loaded. */

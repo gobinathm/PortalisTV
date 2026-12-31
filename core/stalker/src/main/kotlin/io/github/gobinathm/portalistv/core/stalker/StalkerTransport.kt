@@ -37,7 +37,13 @@ internal class StalkerTransport(
     private val maxBodyBytes: Long = DEFAULT_MAX_BODY_BYTES,
     private val recorder: ExchangeRecorder = ExchangeRecorder.NONE,
 ) {
-    suspend fun get(endpoint: HttpUrl, params: List<Pair<String, String>>, token: String?): Reply {
+    /** [slim] may cut what isn't needed out of a large body before it is parsed. */
+    suspend fun get(
+        endpoint: HttpUrl,
+        params: List<Pair<String, String>>,
+        token: String?,
+        slim: (String) -> String = { it },
+    ): Reply {
         val url = endpoint.newBuilder()
             .apply { params.forEach { (name, value) -> addQueryParameter(name, value) } }
             .addQueryParameter("JsHttpRequest", "1-xml")
@@ -56,11 +62,16 @@ internal class StalkerTransport(
         // The body streams from the socket after the headers arrive, so reading, closing and parsing
         // it must stay off the caller's (often the main) thread.
         return withContext(Dispatchers.IO) {
-            client.newCall(request).await().use { reply(it, label, params) }
+            client.newCall(request).await().use { reply(it, label, params, slim) }
         }
     }
 
-    private fun reply(response: Response, label: String, params: List<Pair<String, String>>): Reply {
+    private fun reply(
+        response: Response,
+        label: String,
+        params: List<Pair<String, String>>,
+        slim: (String) -> String,
+    ): Reply {
         val body = response.readCapped()
         Log.d(TAG) { "$label -> HTTP ${response.code}, ${body.length} chars" }
         recorder.record(Exchange(label, params, response.code, body))
@@ -68,7 +79,7 @@ internal class StalkerTransport(
             response.code == HTTP_UNAUTHORIZED || response.code == HTTP_FORBIDDEN -> Reply.AuthFailed
             body.trimStart().startsWith(AUTH_FAILED_TEXT, ignoreCase = true) -> Reply.AuthFailed
             !response.isSuccessful -> throw ProtocolException("HTTP ${response.code} for $label")
-            else -> Reply.Ok(parseEnvelope(body, label))
+            else -> Reply.Ok(parseEnvelope(slim(body), label))
         }
     }
 

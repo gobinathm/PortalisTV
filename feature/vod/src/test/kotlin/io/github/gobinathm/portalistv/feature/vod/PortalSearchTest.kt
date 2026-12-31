@@ -51,6 +51,18 @@ class PortalSearchTest {
     }
 
     @Test
+    fun `gets the channel list ready before anything is searched`() = runTest {
+        val source = FakeSource(channels = listOf(channel("1", "News")))
+        val search = PortalSearch(source, showAdult = false)
+
+        search.prepare()
+        assertThat(source.channelRequests).isEqualTo(1)
+
+        assertThat(search.channels("news")).hasSize(1)
+        assertThat(source.channelRequests).isEqualTo(1)
+    }
+
+    @Test
     fun `goes through the channels away from the caller's thread, which draws the screen`() = runTest {
         val used = mutableSetOf<Thread>()
         val channels = object : AbstractList<LiveChannel>() {

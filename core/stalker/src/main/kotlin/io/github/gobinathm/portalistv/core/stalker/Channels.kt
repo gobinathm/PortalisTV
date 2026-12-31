@@ -4,8 +4,15 @@ import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
-/** A channel entry, or null when it lacks the id or command needed to play it. */
-internal fun parseChannel(channel: JsonObject, endpoint: HttpUrl?): Channel? {
+/**
+ * A channel entry, or null when it lacks the id or command needed to play it. [logos] keeps the
+ * addresses worked out so far: in a long list, thousands of channels can share one.
+ */
+internal fun parseChannel(
+    channel: JsonObject,
+    endpoint: HttpUrl?,
+    logos: MutableMap<String, String?> = mutableMapOf(),
+): Channel? {
     val id = channel.string("id")
     val cmd = channel.string("cmd")
     if (id == null || cmd == null) return null
@@ -14,7 +21,7 @@ internal fun parseChannel(channel: JsonObject, endpoint: HttpUrl?): Channel? {
         name = channel.string("name") ?: id,
         number = channel.int("number"),
         cmd = cmd,
-        logoUrl = channel.string("logo")?.let { resolveLogo(it, endpoint) },
+        logoUrl = channel.string("logo")?.let { logos.getOrPut(it) { resolveLogo(it, endpoint) } },
         genreId = channel.string("tv_genre_id"),
         censored = channel.flag("censored"),
         archiveHours = if (channel.flag("enable_tv_archive")) channel.int("tv_archive_duration") ?: 0 else 0,
